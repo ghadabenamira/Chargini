@@ -1,3 +1,4 @@
+
 package com.team.evcharging.manager;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -7,9 +8,26 @@ import org.junit.jupiter.api.Test;
 import com.team.evcharging.strategy.ChargingRequest;
 import com.team.evcharging.strategy.FirstComeFirstServedStrategy;
 import com.team.evcharging.strategy.PriorityBasedStrategy;
+import com.team.evcharging.vehicle.ElectricVehicle;
+import com.team.evcharging.vehicle.PriorityLevel;
+import com.team.evcharging.vehicle.Vehicle;
 
 // Tests the basic queue and strategy management operations.
 class ChargingManagerTest {
+
+    // Creates a real electric vehicle for our requests.
+    private Vehicle vehicle() {
+        return new ElectricVehicle(
+                "EV1", "TN-001", "Test Model", 60, 10, 50
+        );
+    }
+
+    // Creates a standard charging request.
+    private ChargingRequest request(long arrival) {
+        return new ChargingRequest(
+                vehicle(), 50, arrival, PriorityLevel.STANDARD
+        );
+    }
 
     @Test
     void shouldAddRequestToWaitingQueue() {
@@ -18,9 +36,7 @@ class ChargingManagerTest {
         ChargingManager manager =
                 new ChargingManager(new FirstComeFirstServedStrategy());
 
-        // Create a sample charging request.
-        ChargingRequest request =
-                new ChargingRequest(new Object(), 80, 10, "STANDARD");
+        ChargingRequest request = request(10);
 
         // Add the request to the manager.
         manager.addRequest(request);
@@ -33,18 +49,13 @@ class ChargingManagerTest {
     @Test
     void shouldProcessNextRequest() {
 
-        // Create a manager using the FCFS strategy.
         ChargingManager manager =
                 new ChargingManager(new FirstComeFirstServedStrategy());
 
         // Create two requests with different arrival times.
-        ChargingRequest later =
-                new ChargingRequest(new Object(), 80, 10, "STANDARD");
+        ChargingRequest later = request(10);
+        ChargingRequest earlier = request(5);
 
-        ChargingRequest earlier =
-                new ChargingRequest(new Object(), 80, 5, "STANDARD");
-
-        // Add the later request first.
         manager.addRequest(later);
         manager.addRequest(earlier);
 
@@ -62,17 +73,14 @@ class ChargingManagerTest {
     @Test
     void shouldAllowChangingStrategy() {
 
-        // Create a manager with FCFS.
         ChargingManager manager =
                 new ChargingManager(new FirstComeFirstServedStrategy());
 
-        // Change its strategy to Priority-Based.
         PriorityBasedStrategy priorityStrategy =
                 new PriorityBasedStrategy();
 
         manager.setStrategy(priorityStrategy);
 
-        // Verify that the new strategy is active.
         assertSame(priorityStrategy, manager.getStrategy());
     }
 

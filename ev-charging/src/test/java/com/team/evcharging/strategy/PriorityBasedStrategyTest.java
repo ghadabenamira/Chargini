@@ -1,3 +1,4 @@
+
 package com.team.evcharging.strategy;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -8,35 +9,41 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.team.evcharging.vehicle.ElectricVehicle;
+import com.team.evcharging.vehicle.PriorityLevel;
+import com.team.evcharging.vehicle.Vehicle;
+
 // Tests the Priority-Based charging strategy.
 class PriorityBasedStrategyTest {
+
+    // Creates a real vehicle so requests can be built in the tests.
+    private Vehicle vehicle() {
+        return new ElectricVehicle(
+                "EV1", "TN-001", "Test Model", 60, 10, 50
+        );
+    }
 
     @Test
     void shouldSelectHighestPriorityRequest() {
 
         // Create requests with different priority levels.
         ChargingRequest standard =
-                new ChargingRequest(new Object(), 80, 1, "STANDARD");
+                new ChargingRequest(vehicle(), 50, 1, PriorityLevel.STANDARD);
 
         ChargingRequest premium =
-                new ChargingRequest(new Object(), 80, 2, "PREMIUM");
+                new ChargingRequest(vehicle(), 50, 2, PriorityLevel.PREMIUM);
 
         ChargingRequest emergency =
-                new ChargingRequest(new Object(), 80, 3, "EMERGENCY");
+                new ChargingRequest(vehicle(), 50, 3, PriorityLevel.EMERGENCY);
 
         // Put them in a list where the highest priority is last.
         List<ChargingRequest> waiting =
                 Arrays.asList(standard, premium, emergency);
 
-        // Create the priority strategy.
         PriorityBasedStrategy strategy = new PriorityBasedStrategy();
 
-        // Select the next request.
-        ChargingRequest selected =
-                strategy.selectNext(waiting, LocalDateTime.now());
-
         // Emergency should be selected first.
-        assertSame(emergency, selected);
+        assertSame(emergency, strategy.selectNext(waiting, LocalDateTime.now()));
     }
 
     @Test
@@ -44,35 +51,24 @@ class PriorityBasedStrategyTest {
 
         // Both requests have the same priority.
         ChargingRequest later =
-                new ChargingRequest(new Object(), 80, 10, "PREMIUM");
+                new ChargingRequest(vehicle(), 50, 10, PriorityLevel.PREMIUM);
 
         ChargingRequest earlier =
-                new ChargingRequest(new Object(), 80, 5, "PREMIUM");
+                new ChargingRequest(vehicle(), 50, 5, PriorityLevel.PREMIUM);
 
-        // Put the later request first in the list.
-        List<ChargingRequest> waiting =
-                Arrays.asList(later, earlier);
+        List<ChargingRequest> waiting = Arrays.asList(later, earlier);
 
-        // Create the priority strategy.
         PriorityBasedStrategy strategy = new PriorityBasedStrategy();
 
-        // Select the next request.
-        ChargingRequest selected =
-                strategy.selectNext(waiting, LocalDateTime.now());
-
         // The earlier arrival should win the tie.
-        assertSame(earlier, selected);
+        assertSame(earlier, strategy.selectNext(waiting, LocalDateTime.now()));
     }
 
     @Test
     void shouldReturnNullWhenQueueIsEmpty() {
 
-        // Create the priority strategy.
         PriorityBasedStrategy strategy = new PriorityBasedStrategy();
 
-        // An empty queue should return null.
-        assertNull(strategy.selectNext(
-                List.of(), LocalDateTime.now()
-        ));
+        assertNull(strategy.selectNext(List.of(), LocalDateTime.now()));
     }
 }

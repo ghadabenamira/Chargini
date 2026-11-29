@@ -1,4 +1,3 @@
-
 package com.team.evcharging.strategy;
 
 import java.time.LocalDateTime;
@@ -35,9 +34,11 @@ public class PriorityBasedStrategy implements ChargingStrategy {
                 continue;
             }
 
-            // Compare priorities: EMERGENCY > PREMIUM > STANDARD.
-            int currentPriority = getPriorityValue(request.getPriorityLevel());
-            int selectedPriority = getPriorityValue(selected.getPriorityLevel());
+            // Compare priorities: EMERGENCY (3) > PREMIUM (2) > STANDARD (1).
+            // The weight comes directly from the PriorityLevel enum,
+            // so no String comparison is needed any more.
+            int currentPriority = request.getPriorityLevel().getWeight();
+            int selectedPriority = selected.getPriorityLevel().getWeight();
 
             // A higher priority value means this request comes first.
             if (currentPriority > selectedPriority) {
@@ -53,26 +54,6 @@ public class PriorityBasedStrategy implements ChargingStrategy {
 
         // Return the best request found.
         return selected;
-    }
-
-    // Converts each priority level into a numerical ranking.
-    // This makes priority comparisons easier.
-    private int getPriorityValue(String priorityLevel) {
-
-        if ("EMERGENCY".equalsIgnoreCase(priorityLevel)) {
-            return 3;
-        }
-
-        if ("PREMIUM".equalsIgnoreCase(priorityLevel)) {
-            return 2;
-        }
-
-        if ("STANDARD".equalsIgnoreCase(priorityLevel)) {
-            return 1;
-        }
-
-        // Unknown priorities receive the lowest ranking.
-        return 0;
     }
 
     // Returns the strategy's name.
