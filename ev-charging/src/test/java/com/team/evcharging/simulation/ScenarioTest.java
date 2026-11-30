@@ -1,3 +1,5 @@
+package com.team.evcharging.simulation;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.team.evcharging.session.ChargingSession;

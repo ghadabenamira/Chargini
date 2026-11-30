@@ -4,7 +4,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.team.evcharging.session.ChargingSession;
 import com.team.evcharging.vehicle.ElectricVehicle;
-import com.team.evcharging.vehicle.Vehicle;
 
 import java.time.LocalDateTime;
 

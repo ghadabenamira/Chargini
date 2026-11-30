@@ -1,3 +1,5 @@
+package com.team.evcharging.simulation;
+
 import com.team.evcharging.infrastructure.ChargingStation;
 import com.team.evcharging.session.ChargingSession;
 import java.time.Duration;

@@ -6,6 +6,7 @@ import com.team.evcharging.manager.ChargingManager;
 import com.team.evcharging.session.ChargingSession;
 import com.team.evcharging.strategy.ChargingRequest;
 import com.team.evcharging.strategy.ChargingStrategy;
+import com.team.evcharging.vehicle.PriorityLevel;
 import com.team.evcharging.vehicle.Vehicle;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -54,7 +55,7 @@ public class Simulation {
     }
 
     /** Schedules a vehicle to arrive at the given minute after the start. */
-    public void addArrival(Vehicle vehicle, double targetPercent, long minute, String priority) {
+    public void addArrival(Vehicle vehicle, double targetPercent, long minute, PriorityLevel priority) {
         pending.add(new ChargingRequest(vehicle, targetPercent, minute, priority));
     }
 
@@ -68,9 +69,9 @@ public class Simulation {
         log("RESERVED " + port.getId() + " for " + vehicleLabel);
     }
 
-    /** TODO(C): replace port.release() with the real reservation-cancel method if different. */
+    /** Frees a reserved port (RESERVED -> AVAILABLE). */
     public void cancelReservation(ChargingPort port, String vehicleLabel) {
-        port.release();
+        port.clearReserved();
         log("CANCELLED reservation of " + vehicleLabel + " on " + port.getId());
     }
 
@@ -129,7 +130,7 @@ public class Simulation {
                 return;
             }
             Vehicle v = (Vehicle) r.getVehicle();
-            double targetKwh = r.getTargetCharge() / 100.0 * v.getBatteryCapacityKwh();
+                        double targetKwh = r.getTargetCharge();
             ChargingSession s = new ChargingSession(v, port, clock.now(), targetKwh);
             port.occupy(s);
             active.put(port, s);

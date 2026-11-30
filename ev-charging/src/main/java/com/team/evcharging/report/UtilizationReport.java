@@ -1,3 +1,5 @@
+package com.team.evcharging.report;
+
 import com.team.evcharging.infrastructure.ChargingPort;
 import com.team.evcharging.infrastructure.ChargingStation;
 import com.team.evcharging.session.ChargingSession;

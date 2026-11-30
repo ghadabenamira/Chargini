@@ -1,9 +1,12 @@
+package com.team.evcharging.simulation;
+
 import com.team.evcharging.infrastructure.ChargingStation;
 import com.team.evcharging.report.UtilizationReport;
 import com.team.evcharging.strategy.ChargingStrategy;
 import com.team.evcharging.strategy.FirstComeFirstServedStrategy;
 import com.team.evcharging.strategy.PriorityBasedStrategy;
 import com.team.evcharging.vehicle.ElectricVehicle;
+import com.team.evcharging.vehicle.PriorityLevel;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,9 +27,9 @@ public class StrategyComparisonScenario implements Scenario {
         ChargingStation station = new ChargingStation("S1", "Lac 2", "Tunis");
         station.addPort("P1", 22);
         Simulation sim = new Simulation(START, strategy, List.of(station), verbose);
-        sim.addArrival(new ElectricVehicle("V1", "AA-111-TN", "Zoe", 44, 0, 22), 50, 0, "STANDARD");
-        sim.addArrival(new ElectricVehicle("V2", "BB-222-TN", "Leaf", 44, 0, 22), 25, 5, "STANDARD");
-        sim.addArrival(new ElectricVehicle("V3", "CC-333-TN", "Kona", 44, 0, 22), 50, 10, "EMERGENCY");
+                sim.addArrival(new ElectricVehicle("V1", "AA-111-TN", "Zoe", 44, 0, 22), 22, 0, PriorityLevel.STANDARD);
+        sim.addArrival(new ElectricVehicle("V2", "BB-222-TN", "Leaf", 44, 0, 22), 11, 5, PriorityLevel.STANDARD);
+        sim.addArrival(new ElectricVehicle("V3", "CC-333-TN", "Kona", 44, 0, 22), 22, 10, PriorityLevel.EMERGENCY);
         return sim.run();
     }
 
