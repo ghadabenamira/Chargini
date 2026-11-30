@@ -1,19 +1,28 @@
 
+
 package com.team.evcharging.strategy;
 
+import com.team.evcharging.vehicle.Vehicle;
+import com.team.evcharging.vehicle.PriorityLevel;
+
 // Represents one vehicle's request to charge.
-// TEMPORARY: Object and String will be replaced with the real
-// Vehicle and PriorityLevel types when teammates provide them.
 public class ChargingRequest {
 
-    private final Object vehicle;
+    // The actual vehicle making the request.
+    private final Vehicle vehicle;
+
+    // The desired final battery charge, measured in kWh.
     private final double targetCharge;
+
+    // Records when the request arrived.
     private final long arrivalTime;
-    private final String priorityLevel;
+
+    // The request's priority (Emergency, Premium or Standard).
+    private final PriorityLevel priorityLevel;
 
     // Creates a new charging request.
-    public ChargingRequest(Object vehicle, double targetCharge,
-                           long arrivalTime, String priorityLevel) {
+    public ChargingRequest(Vehicle vehicle, double targetCharge,
+                           long arrivalTime, PriorityLevel priorityLevel) {
 
         // Check that the required objects are provided.
         if (vehicle == null || priorityLevel == null) {
@@ -22,11 +31,12 @@ public class ChargingRequest {
             );
         }
 
-        // The target charge must be a valid percentage.
+        // Target must be positive, finite and within battery capacity.
         if (!Double.isFinite(targetCharge)
-                || targetCharge <= 0 || targetCharge > 100) {
+                || targetCharge <= 0
+                || targetCharge > vehicle.getBatteryCapacityKwh()) {
             throw new IllegalArgumentException(
-                "Target charge must be between 0 and 100"
+                "Target charge must be greater than 0 and not exceed battery capacity"
             );
         }
 
@@ -44,11 +54,11 @@ public class ChargingRequest {
     }
 
     // Returns the vehicle associated with this request.
-    public Object getVehicle() {
+    public Vehicle getVehicle() {
         return vehicle;
     }
 
-    // Returns the requested charge percentage.
+    // Returns the requested final charge in kWh.
     public double getTargetCharge() {
         return targetCharge;
     }
@@ -59,7 +69,7 @@ public class ChargingRequest {
     }
 
     // Returns the request's priority.
-    public String getPriorityLevel() {
+    public PriorityLevel getPriorityLevel() {
         return priorityLevel;
     }
 }
