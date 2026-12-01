@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Find a charging port</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F2F5F7;--card:#FFFFFF;--ink:#13202B;--muted:#55656F;--line:#D3DCE2;--free:#066B5B;--freebg:#DDF3EE;--busy:#8A5200;--busybg:#FBE3B0;--outbg:#E6EAEE;--accent:#1F5EFF;--accentink:#FFFFFF;--err:#B3261E;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F171E;--card:#16212A;--ink:#E7EEF3;--muted:#9AA9B5;--line:#2A3945;--free:#4CD1B9;--freebg:#123A35;--busy:#F0B24A;--busybg:#4A3711;--outbg:#222D36;--accent:#6D9BFF;--accentink:#0F171E;--err:#FF8A80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F171E;--card:#16212A;--ink:#E7EEF3;--muted:#9AA9B5;--line:#2A3945;--free:#4CD1B9;--freebg:#123A35;--busy:#F0B24A;--busybg:#4A3711;--outbg:#222D36;--accent:#6D9BFF;--accentink:#0F171E;--err:#FF8A80;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:clamp(26px,4.5vw,40px);line-height:1.1;margin:0 0 8px;font-weight:600;letter-spacing:-.02em}
+h2{font-size:16px;margin:0;font-weight:600}
+.sub{color:var(--muted);margin:0 0 22px;max-width:62ch}
+.grid{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
+@media(max-width:840px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.muted,.small{color:var(--muted)}
+.small{font-size:13px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px}
+button.primary{background:var(--accent);color:var(--accentink);border-color:var(--accent);width:100%;margin-top:16px;padding:11px;font-weight:600}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.err{color:var(--err);font-size:14px;min-height:20px;margin:10px 0 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.bar select{width:auto}
+.grow{flex:1}
+.clock{font-weight:600;font-size:20px;min-width:64px}
+.stname{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.tile{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:96px;background:var(--card)}
+.tile .fill{position:absolute;inset:0 auto 0 0;background:var(--busybg)}
+.tile>*{position:relative}
+.tile .fill{position:absolute}
+.tile.free{border-color:var(--free);background:var(--freebg)}
+.tile.out{background:var(--outbg);color:var(--muted)}
+.state{font-weight:600;font-size:14px}
+.free .state{color:var(--free)}
+.busy .state{color:var(--busy)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}
+@media(max-width:640px){.two{grid-template-columns:1fr}}
+ol,ul{margin:8px 0 0;padding-left:20px}
+li{margin:4px 0}
+.mine{padding:10px 0;border-top:1px solid var(--line)}
+.mine:first-of-type{border-top:0}
+.log{font-size:13px;color:var(--muted);max-height:180px;overflow:auto;margin-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Find a charging port</h1>
+<p class="sub">Enter your vehicle details to get the best available port, or a place in the queue. This page talks to the Java server running on this computer.</p>
+<div class="grid">
+<form class="card" id="f" novalidate>
+<h2>Your vehicle</h2>
+<label for="plate">Licence plate</label><input id="plate" value="123 TUN 4567" autocomplete="off">
+<label for="model">Model (optional)</label><input id="model" value="Renault Zoe" autocomplete="off">
+<div class="row2">
+<div><label for="cap">Battery (kWh)</label><input id="cap" type="number" step="any" value="60"></div>
+<div><label for="charge">Charge now (kWh)</label><input id="charge" type="number" step="any" value="12"></div>
+<div><label for="maxkw">Max power (kW)</label><input id="maxkw" type="number" step="any" value="50"></div>
+<div><label for="target">Charge to (kWh)</label><input id="target" type="number" step="any" value="54"></div>
+</div>
+<label for="prio">Priority</label>
+<select id="prio"><option value="standard">Standard</option><option value="premium">Premium</option><option value="emergency">Emergency</option></select>
+<p class="err" id="err" role="alert"></p>
+<button class="primary" type="submit">Find me a port</button>
+</form>
+<section>
+<div class="bar">
+<span class="clock" id="clock">08:00</span>
+<button data-adv="5">+5 min</button><button data-adv="15">+15 min</button><button data-adv="60">+1 hour</button>
+<span class="grow"></span>
+<label for="strat" class="small" style="margin:0">Queue order</label>
+<select id="strat"><option value="fcfs">First come, first served</option><option value="priority">Priority first</option></select>
+</div>
+<div class="bar"><span class="muted" id="avail"></span><span class="grow"></span><button id="demo">Add demo traffic</button><button id="reset">Reset</button></div>
+<div id="stations"></div>
+<div class="two">
+<div class="card"><h2>Your requests</h2><div id="mine"></div></div>
+<div class="card"><h2>Waiting queue</h2><div id="queue"></div></div>
+</div>
+<div class="log"><ul id="log"></ul></div>
+</section>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=null,mine=[];
+async function call(path,body){
+let r;
+try{r=await fetch('/api/'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
+catch(e){throw new Error('Cannot reach the Java server. Start it with: java -cp target\\classes com.team.evcharging.api.ApiServer')}
+const j=await r.json();if(!r.ok)throw new Error(j.error||'Request failed');return j}
+const show=m=>{$('err').textContent=m||''};
+const run=async f=>{try{await f();show('')}catch(e){show(e.message)}};
+const load=()=>run(async()=>{S=await call('state');render()});
+const apply=(path,body)=>run(async()=>{S=await call(path,body||{});render()});
+function tile(p){
+if(p.status==='OUT_OF_SERVICE')return '<div class="tile out"><b>'+esc(p.id)+'</b> '+p.powerKw+' kW<div class="state">Out of service</div></div>';
+if(p.status==='AVAILABLE')return '<div class="tile free"><b>'+esc(p.id)+'</b> '+p.powerKw+' kW<div class="state">Available</div><div class="small">Ready for a vehicle</div></div>';
+if(p.status==='OCCUPIED')return '<div class="tile busy"><div class="fill" style="width:'+p.percent+'%"></div><b>'+esc(p.id)+'</b> '+p.powerKw+' kW<div class="state">Charging '+p.percent+'%</div><div class="small">'+esc(p.plate)+(mine.includes(p.vehicleId)?' (you)':'')+'<br>'+p.etaMinutes+' min left</div></div>';
+return '<div class="tile out"><b>'+esc(p.id)+'</b> '+p.powerKw+' kW<div class="state">Reserved</div></div>'}
+function status(v){
+if(v.state==='CHARGING')return 'Assigned to '+esc(v.station)+', port '+esc(v.port)+'. Charging '+v.percent+'%, about '+v.etaMinutes+' min left.';
+if(v.state==='WAITING')return 'Waiting, position '+v.position+' of '+S.queue.length+'.';
+if(v.state==='DONE')return 'Finished at '+esc(v.finishedAt)+' with '+v.kwh+' kWh on '+esc(v.station)+', port '+esc(v.port)+'.';
+return 'Cancelled.'}
+function render(){
+let free=0,total=0;
+S.stations.forEach(s=>s.ports.forEach(p=>{if(p.status!=='OUT_OF_SERVICE')total++;if(p.status==='AVAILABLE')free++}));
+$('clock').textContent=S.clock;
+$('avail').textContent=free+' of '+total+' ports available';
+$('strat').value=S.strategyKey;
+$('stations').innerHTML=S.stations.map(s=>'<div class="stname"><h2>'+esc(s.name)+'</h2><span class="muted small">'+s.ports.filter(p=>p.status==='AVAILABLE').length+' free</span></div><div class="tiles">'+s.ports.map(tile).join('')+'</div>').join('');
+const my=S.vehicles.filter(v=>mine.includes(v.vehicleId));
+$('mine').innerHTML=my.length?my.map(v=>'<div class="mine"><b>'+esc(v.plate)+'</b>'+(v.model?' '+esc(v.model):'')+'<div>'+status(v)+'</div>'+((v.state==='CHARGING'||v.state==='WAITING')?'<button data-cancel="'+esc(v.vehicleId)+'" style="margin-top:6px">Cancel</button>':'')+'</div>').join(''):'<p class="muted small">Submit your details to see where you are assigned.</p>';
+$('queue').innerHTML=S.queue.length?'<ol>'+S.queue.map(q=>'<li>'+esc(q.plate)+(mine.includes(q.vehicleId)?' (you)':'')+' <span class="small">'+esc(q.priority.toLowerCase())+'</span></li>').join('')+'</ol>':'<p class="muted small">No one is waiting.</p>';
+$('log').innerHTML=S.log.map(t=>'<li>'+esc(t)+'</li>').join('')}
+$('f').addEventListener('submit',e=>{e.preventDefault();run(async()=>{
+const r=await call('requests',{plate:$('plate').value,model:$('model').value,cap:$('cap').value,charge:$('charge').value,maxkw:$('maxkw').value,target:$('target').value,priority:$('prio').value});
+mine.push(r.vehicleId);S=await call('state');render()})});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cancel]');if(b)apply('cancel',{vehicleId:b.dataset.cancel})});
+document.querySelectorAll('[data-adv]').forEach(b=>b.addEventListener('click',()=>apply('advance',{minutes:+b.dataset.adv})));
+$('strat').addEventListener('change',e=>apply('strategy',{strategy:e.target.value}));
+$('reset').addEventListener('click',()=>{mine=[];apply('reset')});
+$('demo').addEventListener('click',()=>apply('demo'));
+load();
+</script>
+</body>
+</html>
