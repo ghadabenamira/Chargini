@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plug – Find a charging port</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0912;--card:#14121F;--card2:#1B1829;--line:#2B2742;--ink:#F2EFFB;--muted:#9C96B8;--p:#8B5CF6;--p2:#C4B5FD;--pbg:#2A1F55;--free:#34D399;--freebg:#0F2E27;--busy:#F5B14C;--err:#FF8A80;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 500px at 85% -10%,#2A1B5E 0%,transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 16px 56px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.02em}
+.logo{width:34px;height:34px;border-radius:10px;background:var(--p);display:grid;place-items:center}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--muted)}
+.pill b{color:var(--ink);font-size:16px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.08;margin:0 0 6px;letter-spacing:-.03em}
+h2{font-size:17px;margin:0 0 12px;font-weight:700}
+.muted{color:var(--muted)}.small{font-size:13px}
+.layout{display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.stack{display:grid;gap:20px}
+.hero{background:linear-gradient(135deg,#6D3FE0 0%,#3B1F8F 60%,#1B1040 100%);border:0;border-radius:24px;padding:22px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.hero .big{font-size:clamp(34px,7vw,56px);font-weight:700;letter-spacing:-.03em;line-height:1}
+.hero .k{font-size:13px;color:#DCD3FF;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.hero .meta{color:#E8E2FF}
+.btn{font:inherit;cursor:pointer;border:0;border-radius:14px;padding:12px 18px;font-weight:700;background:#fff;color:#2A1B6E}
+.btn.main{background:var(--p);color:#fff;width:100%;margin-top:14px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);padding:8px 14px;font-weight:500}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card2);color:var(--muted);border-radius:999px;padding:6px 14px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--pbg);border-color:var(--p);color:var(--p2)}
+.stn{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 10px}
+.stn:first-child{margin-top:0}
+.ports{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.port{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:14px;position:relative;overflow:hidden}
+.port .top{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.port .kw{font-size:13px;color:var(--muted);font-weight:400}
+.st{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.free{border-color:#1E6B55;background:linear-gradient(180deg,var(--freebg),var(--card2))}
+.free .dot{background:var(--free);box-shadow:0 0 0 4px #34D39922}.free .st{color:var(--free)}
+.busy .dot{background:var(--busy)}.busy .st{color:var(--busy)}
+.when{font-size:13px;color:var(--muted);margin-top:2px}
+.when b{color:var(--ink);font-size:15px}
+.track{height:6px;border-radius:6px;background:#2B2742;margin-top:10px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--busy);border-radius:6px}
+.out{opacity:.55}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2);color:var(--ink);font:inherit}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+:is(input,select,button):focus-visible{outline:2px solid var(--p2);outline-offset:2px}
+.err{color:var(--err);font-size:14px;min-height:20px;margin:10px 0 0}
+.sess{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.sess:first-of-type{border-top:0}
+.ring{--v:0;width:64px;height:64px;border-radius:50%;flex:none;background:conic-gradient(var(--p) calc(var(--v)*1%),#2B2742 0);display:grid;place-items:center}
+.ring span{width:50px;height:50px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:700;font-size:14px}
+.chat{display:flex;flex-direction:column;height:380px}
+.msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px 2px 10px}
+.m{max-width:88%;padding:9px 13px;border-radius:16px;font-size:15px}
+.m.bot{background:var(--card2);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}
+.m.me{background:var(--p);align-self:flex-end;border-bottom-right-radius:4px}
+.send{display:flex;gap:8px}
+.send input{flex:1}
+.send button{width:auto;margin:0;padding:0 18px}
+.ai{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--p2);background:var(--pbg);padding:3px 10px;border-radius:999px;margin-left:8px;font-weight:500}
+
+.near{padding:0;overflow:hidden;background:linear-gradient(160deg,#272047,#14121F 70%)}
+.near .in{padding:20px}
+.near .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.near h2{margin:0;font-size:22px;letter-spacing:-.02em}
+.tag{background:var(--pbg);border:1px solid var(--p);color:var(--p2);border-radius:999px;padding:6px 14px;font-weight:700;white-space:nowrap}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0;background:#0E0C18;border:1px solid var(--line);border-radius:16px;padding:14px 8px;text-align:center}
+.facts b{display:block;font-size:18px}.facts span{font-size:12px;color:var(--muted)}
+.loc{display:grid;grid-template-columns:1fr 150px;gap:16px;align-items:start}
+@media(max-width:520px){.loc{grid-template-columns:1fr 120px}}
+.loc .lbl{color:var(--muted);font-size:14px}
+.loc .addr{font-weight:700;font-size:18px;line-height:1.25;margin:2px 0 14px}
+.walk{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;margin-bottom:14px}
+.walk i{flex:1;border-top:2px dashed #4A4470}
+.walk b{color:var(--ink)}
+.thumb{width:100%;aspect-ratio:1;border-radius:22px;overflow:hidden;border:3px solid #3A3459;background:var(--card2);position:relative}
+.thumb iframe,.bigmap iframe{width:100%;height:100%;border:0;display:block}
+.thumb button{position:absolute;inset:0;background:transparent;border:0;cursor:pointer}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.acts .btn{margin:0;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;text-align:center}
+.btn.white{background:#fff;color:#2A1B6E}
+.btn.go{background:var(--p);color:#fff}
+.bigmap{height:0;overflow:hidden;transition:height .3s}
+.bigmap.open{height:320px;margin-top:14px;border-radius:16px}
+.nnote{font-size:13px;color:var(--muted);margin:12px 0 0}
+.nnote button{background:none;border:0;color:var(--p2);cursor:pointer;font:inherit;text-decoration:underline;padding:0}
+
+@keyframes pulse{0%{box-shadow:0 0 0 0 #34D39988}100%{box-shadow:0 0 0 11px #34D39900}}
+@keyframes blink{50%{opacity:.35}}
+@keyframes sh{to{background-position:-200% 0}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes breathe{50%{transform:scale(1.25);opacity:.6}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.card{animation:rise .5s both}
+.hero{position:relative;overflow:hidden}
+.hero::after{content:'';position:absolute;right:-50px;top:-60px;width:230px;height:230px;border-radius:50%;background:radial-gradient(#ffffff33,transparent 65%);animation:breathe 4s infinite;pointer-events:none}
+.hero>*{position:relative;z-index:1}
+.port{cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s}
+.port:hover,.port:focus-visible{transform:translateY(-4px);border-color:var(--p);box-shadow:0 10px 24px #8B5CF633}
+.free .dot{animation:pulse 1.6s infinite}
+.busy .dot{animation:blink 1.2s infinite}
+.track i{background:linear-gradient(90deg,var(--busy),#FFD58A,var(--busy));background-size:200% 100%;animation:sh 2.2s linear infinite}
+.batt{position:relative;height:58px;border:3px solid #4A4470;border-radius:16px;background:#0E0C18;overflow:hidden;margin:10px 14px 4px 0}
+.bwrap{position:relative}.bwrap::after{content:'';position:absolute;right:0;top:20px;width:9px;height:22px;border-radius:0 5px 5px 0;background:#4A4470}
+.batt i{position:absolute;top:0;bottom:0;transition:width .25s,left .25s}
+#bc{left:0;background:linear-gradient(90deg,#6D3FE0,var(--p))}
+#bt{background:repeating-linear-gradient(135deg,#8B5CF655 0 8px,#8B5CF633 8px 16px)}
+.bl{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 14px;font-weight:700;pointer-events:none;text-shadow:0 1px 4px #000}
+.sl{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:6px}
+.sl input{padding:0;accent-color:var(--p);background:none;border:0;height:24px}
+.est{margin:12px 0 2px;padding:10px 12px;border-radius:12px;background:var(--pbg);color:var(--p2);font-size:14px}
+.est b{color:#fff}
+.axis{display:flex;justify-content:space-between;margin:0 0 6px 92px;font-size:12px;color:var(--muted)}
+.grow{display:flex;align-items:center;gap:10px;margin:7px 0;cursor:pointer;border-radius:10px}
+.grow:hover .gt,.grow:focus-visible .gt{box-shadow:0 0 0 2px var(--p)}
+.gl{width:82px;flex:none;font-weight:700;font-size:14px;line-height:1.1}.gl small{display:block;font-weight:400;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gt{flex:1;display:flex;height:26px;border-radius:9px;overflow:hidden;background:var(--card2);transition:box-shadow .2s}
+.gb{display:flex;align-items:center;padding:0 8px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;transform-origin:left;animation:grow .7s both}
+.gb.busy{background:#4A3711;color:var(--busy)}.gb.free{background:#0F2E27;color:var(--free)}.gb.off{background:repeating-linear-gradient(135deg,#222 0 6px,#2a2a2a 6px 12px);color:var(--muted)}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:26px;padding:22px;max-width:430px;width:calc(100% - 28px)}
+dialog::backdrop{background:#000b;backdrop-filter:blur(5px)}
+dialog[open]{animation:rise .3s both}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#0E0C18;border:1px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center;margin:14px 0}
+.sg b{display:block;font-size:17px}.sg span{font-size:12px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
+#toasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));display:grid;gap:10px;width:min(92vw,420px);z-index:50}
+.toast{background:var(--card);border:1px solid var(--p);border-radius:18px;padding:14px 16px;box-shadow:0 12px 32px #000a;animation:rise .35s both;display:flex;gap:12px;align-items:flex-start}
+.toast b{display:block}
+.toast.ok{border-color:var(--free)}
+.toast .x{margin-left:auto;background:none;border:0;color:var(--muted);cursor:pointer;font-size:20px;line-height:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div class="brand"><span class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></span>Plug</div>
+ <div style="display:flex;gap:8px;align-items:center"><a class="pill" id="acct" href="/signin.html" style="text-decoration:none;color:var(--ink)">Sign in</a><div class="pill">Station time <b id="clock">--:--</b></div></div>
+</header>
+
+<h1>Charge without the guesswork.</h1>
+<p class="muted" style="margin:0 0 20px;max-width:56ch">See which ports are free right now, and exactly when the busy ones will be.</p>
+
+<div class="layout">
+ <div class="stack">
+  <section class="card hero" aria-live="polite">
+   <div><div class="k">Next free port</div><div class="big" id="nextBig">…</div><div class="meta" id="nextMeta"></div></div>
+   <button class="btn" id="goForm" type="button">Get a port</button>
+  </section>
+
+  <section class="card near" id="near" aria-live="polite"></section>
+
+  <section class="card">
+   <h2>Live port status <span class="muted small" id="avail"></span></h2>
+   <div class="chips" id="chips">
+    <button class="chip" data-f="all" aria-pressed="true">All</button>
+    <button class="chip" data-f="free" aria-pressed="false">Free now</button>
+    <button class="chip" data-f="soon" aria-pressed="false">Freeing soon</button>
+   </div>
+   <div id="stations"></div>
+  </section>
+
+  <section class="card">
+   <h2>Next 2 hours <span class="muted small">· tap a bar for details</span></h2>
+   <div class="axis" id="axis"></div><div id="gantt"></div>
+  </section>
+
+ <section class="card"><h2>My charging</h2>
+ <div class="chips"><button class="chip" id="bell" type="button">🔔 Enable alerts</button><button class="chip" id="anyp" type="button" aria-pressed="false">Alert me when any port frees up</button></div>
+ <div id="mine"></div></section>
+ </div>
+
+ <div class="stack">
+  <form class="card" id="f" novalidate>
+   <h2>Your vehicle</h2>
+   <label for="plate">Licence plate</label><input id="plate" value="123 TUN 4567" autocomplete="off">
+   <label for="model">Model (optional)</label><input id="model" value="Renault Zoe" autocomplete="off">
+   <div class="bwrap"><div class="batt" aria-hidden="true"><i id="bc"></i><i id="bt"></i><div class="bl"><span id="bcl">0%</span><span id="btl">0%</span></div></div></div>
+   <div class="sl"><label for="sc" style="margin:0">Now</label><input id="sc" type="range" min="0" max="100" value="20"></div>
+   <div class="sl"><label for="st" style="margin:0">Charge to</label><input id="st" type="range" min="1" max="100" value="90"></div>
+   <div class="est" id="est" aria-live="polite"></div>
+   <div class="r2">
+    <div><label for="cap">Battery (kWh)</label><input id="cap" type="number" step="any" value="60"></div>
+    <div><label for="charge">Charge now (kWh)</label><input id="charge" type="number" step="any" value="12"></div>
+    <div><label for="maxkw">Max power (kW)</label><input id="maxkw" type="number" step="any" value="50"></div>
+    <div><label for="target">Charge to (kWh)</label><input id="target" type="number" step="any" value="54"></div>
+   </div>
+   <label for="prio">Priority</label>
+   <select id="prio"><option value="standard">Standard</option><option value="premium">Premium</option><option value="emergency">Emergency</option></select>
+   <p class="err" id="err" role="alert"></p>
+   <button class="btn main" type="submit">Find me a port</button>
+  </form>
+
+  <section class="card">
+   <h2>Charging assistant <span class="ai">AI</span></h2>
+   <div class="chat">
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+    <div class="chips" id="sugg"></div>
+    <form class="send" id="cf"><input id="ci" placeholder="Ask about ports, wait times…" autocomplete="off" aria-label="Message"><button class="btn main" type="submit">Send</button></form>
+   </div>
+  </section>
+ </div>
+</div>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<dialog id="sheet" aria-label="Port details"></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=null,filter='all',mine=[];
+try{mine=JSON.parse(localStorage.getItem('mine')||'[]')}catch(e){}
+const saveMine=()=>{try{localStorage.setItem('mine',JSON.stringify(mine))}catch(e){}};
+
+async function call(path,body){
+ let r;
+ try{r=await fetch('/api/'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
+ catch(e){throw new Error('Cannot reach the Java server. Start it, then open this page from it.')}
+ const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error('The server answered /api/'+path+' with a web page, not data. Open this page through the Java server (http://localhost:PORT/driver.html) and check that /api/'+path+' returns JSON.')}
+ if(!r.ok)throw new Error(j.error||'Request failed');return j}
+
+/* time helpers: S.clock is "HH:MM" */
+const toMin=c=>{const [h,m]=String(c).split(':').map(Number);return h*60+m};
+const fmt=t=>{t=((t%1440)+1440)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+const freeAt=eta=>fmt(toMin(S.clock)+Math.ceil(eta));
+const inTxt=m=>m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min';
+const allPorts=()=>S.stations.flatMap(s=>s.ports.map(p=>({...p,station:s.name})));
+
+function nextFree(){
+ const free=allPorts().filter(p=>p.status==='AVAILABLE').sort((a,b)=>b.powerKw-a.powerKw);
+ if(free.length)return{now:true,p:free[0],count:free.length};
+ const busy=allPorts().filter(p=>p.status==='OCCUPIED').sort((a,b)=>a.etaMinutes-b.etaMinutes);
+ return busy.length?{now:false,p:busy[0]}:null}
+
+const pa=p=>'data-pid="'+esc(p.station+'|'+p.id)+'" tabindex="0" role="button"';
+function port(p){
+ if(p.status==='OUT_OF_SERVICE')return '<div '+pa(p)+' class="port out"><div class="top">'+esc(p.id)+'<span class="kw">'+p.powerKw+' kW</span></div><div class="st"><span class="dot"></span>Out of service</div></div>';
+ if(p.status==='AVAILABLE')return '<div '+pa(p)+' class="port free"><div class="top">'+esc(p.id)+'<span class="kw">'+p.powerKw+' kW</span></div><div class="st"><span class="dot"></span>Free now</div><div class="when">Ready for a vehicle</div></div>';
+ if(p.status==='OCCUPIED')return '<div '+pa(p)+' class="port busy"><div class="top">'+esc(p.id)+'<span class="kw">'+p.powerKw+' kW</span></div><div class="st"><span class="dot"></span>Busy</div><div class="when">Free at <b>'+freeAt(p.etaMinutes)+'</b> · in '+inTxt(p.etaMinutes)+'</div><div class="track"><i style="width:'+p.percent+'%"></i></div></div>';
+ return '<div '+pa(p)+' class="port busy"><div class="top">'+esc(p.id)+'<span class="kw">'+p.powerKw+' kW</span></div><div class="st"><span class="dot"></span>Reserved</div><div class="when">Time not available</div></div>'}
+
+function keep(p){
+ if(filter==='free')return p.status==='AVAILABLE';
+ if(filter==='soon')return p.status==='OCCUPIED'&&p.etaMinutes<=30;
+ return true}
+
+function sessionHtml(v){
+ let ring=0,txt='';
+ if(v.state==='CHARGING'){ring=v.percent;txt='<b>'+esc(v.station)+', port '+esc(v.port)+'</b><div class="muted small">Done around '+freeAt(v.etaMinutes)+' · '+inTxt(v.etaMinutes)+' left</div>'}
+ else if(v.state==='WAITING'){const nf=nextFree();txt='<b>In queue, position '+v.position+' of '+S.queue.length+'</b><div class="muted small">'+(nf&&!nf.now?'First port frees around '+freeAt(nf.p.etaMinutes):'Waiting for a port')+'</div>'}
+ else if(v.state==='DONE'){ring=100;txt='<b>Finished at '+esc(v.finishedAt)+'</b><div class="muted small">'+v.kwh+' kWh on '+esc(v.station)+', port '+esc(v.port)+'</div>'}
+ else txt='<b>Cancelled</b>';
+ const cancel=(v.state==='CHARGING'||v.state==='WAITING')?'<button class="btn ghost" data-cancel="'+esc(v.vehicleId)+'">Cancel</button>':'';
+ return '<div class="sess"><div class="ring" style="--v:'+ring+'"><span>'+(v.state==='WAITING'?'#'+v.position:ring+'%')+'</span></div><div style="flex:1">'+txt+'<div class="small muted">'+esc(v.plate)+(v.model?' · '+esc(v.model):'')+'</div></div>'+cancel+'</div>'}
+
+function render(){
+   checkAlerts();
+ const ap=allPorts(),total=ap.filter(p=>p.status!=='OUT_OF_SERVICE').length,free=ap.filter(p=>p.status==='AVAILABLE').length;
+ $('clock').textContent=S.clock;
+ $('avail').textContent='· '+free+' of '+total+' available';
+ const nf=nextFree();
+ if(!nf){$('nextBig').textContent='None';$('nextMeta').textContent='All ports are out of service.'}
+ else if(nf.now){$('nextBig').textContent='Now';$('nextMeta').textContent=nf.p.station+', port '+nf.p.id+' · '+nf.p.powerKw+' kW · '+nf.count+' free'}
+ else{$('nextBig').textContent=freeAt(nf.p.etaMinutes);$('nextMeta').textContent=nf.p.station+', port '+nf.p.id+' · in '+inTxt(nf.p.etaMinutes)}
+ $('stations').innerHTML=S.stations.map(s=>{const ps=s.ports.filter(keep);
+  return '<div class="stn"><h2 style="margin:0">'+esc(s.name)+'</h2><span class="muted small">'+s.ports.filter(p=>p.status==='AVAILABLE').length+' free</span></div>'+(ps.length?'<div class="ports">'+ps.map(p=>port({...p,station:s.name})).join('')+'</div>':'<p class="muted small">Nothing matches this filter.</p>')}).join('');
+ const my=S.vehicles.filter(v=>mine.includes(v.vehicleId));
+ renderNear();gantt();battery();
+ $('mine').innerHTML=my.length?my.map(sessionHtml).join(''):'<p class="muted small" style="margin:0">Submit your vehicle details to see where you are assigned.</p>'}
+
+const refresh=async()=>{try{S=await call('state');render()}catch(e){$('err').textContent=e.message}};
+
+$('f').addEventListener('submit',async e=>{e.preventDefault();
+ try{const r=await call('requests',{plate:$('plate').value,model:$('model').value,cap:$('cap').value,charge:$('charge').value,maxkw:$('maxkw').value,target:$('target').value,priority:$('prio').value});
+  mine.push(r.vehicleId);saveMine();$('err').textContent='';await refresh();
+  say('bot','Request sent. Check “My charging” for your port or queue position.')}
+ catch(err){$('err').textContent=err.message}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-cancel]');
+ if(b){try{S=await call('cancel',{vehicleId:b.dataset.cancel});render()}catch(err){$('err').textContent=err.message}}});
+$('chips').addEventListener('click',e=>{const c=e.target.closest('[data-f]');if(!c)return;filter=c.dataset.f;
+ document.querySelectorAll('#chips .chip').forEach(x=>x.setAttribute('aria-pressed',x===c));if(S)render()});
+$('goForm').addEventListener('click',()=>{$('plate').scrollIntoView({behavior:'smooth',block:'center'});$('plate').focus()});
+
+/* ---------- Closest free port + directions ----------
+   Fill in your real stations: the key must match the station name the server returns.
+   Coordinates: right-click a place in Google Maps and copy the two numbers. */
+const STATION_INFO={
+ 'Lac 2':{lat:36.8440,lng:10.2740,addr:'Les Berges du Lac 2, Tunis'},
+ 'Centre-ville':{lat:36.7995,lng:10.1800,addr:'Avenue Habib Bourguiba, Tunis'}
+};
+const DEFAULT_LOC={lat:36.8065,lng:10.1815,addr:'Add this station’s address in STATION_INFO'};
+const info=name=>STATION_INFO[name]||DEFAULT_LOC;
+let me=null,geoNote='';
+function locate(){
+ if(!navigator.geolocation){geoNote='Your browser can’t share its location.';return renderNear()}
+ geoNote='Finding your location…';renderNear();
+ navigator.geolocation.getCurrentPosition(
+  pos=>{me={lat:pos.coords.latitude,lng:pos.coords.longitude};geoNote='';renderNear()},
+  ()=>{geoNote='Location is off, so I can’t sort by distance.';renderNear()},
+  {enableHighAccuracy:true,timeout:10000,maximumAge:30000})}
+const dist=(a,b)=>{const R=6371e3,r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lng-a.lng);
+ const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const dTxt=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1)+' km';
+function closest(){
+ const ps=allPorts().filter(p=>p.status==='AVAILABLE');
+ const pool=ps.length?ps:allPorts().filter(p=>p.status==='OCCUPIED');
+ if(!pool.length)return null;
+ const d=p=>me?dist(me,info(p.station)):0;
+ pool.sort((a,b)=>d(a)-d(b)||(ps.length?b.powerKw-a.powerKw:a.etaMinutes-b.etaMinutes));
+ return{p:pool[0],free:ps.length>0,d:me?d(pool[0]):null}}
+function renderNear(){
+ const el=$('near');if(!el)return;
+ if(!S){el.innerHTML='<div class="in muted">Loading…</div>';return}
+ const c=closest();
+ if(!c){el.innerHTML='<div class="in"><h2>No port available</h2><p class="muted">All ports are out of service right now.</p></div>';return}
+ const key=[c.p.id,c.p.station,c.free,c.free?'':c.p.etaMinutes,c.d==null?'':Math.round(c.d/10),geoNote,S.clock].join('|');
+ if(key===renderNear.k&&el.firstChild)return;renderNear.k=key;
+ const p=c.p,L=info(p.station),q=L.lat+','+L.lng;
+ const embed='https://maps.google.com/maps?q='+q+'&z=16&output=embed';
+ const dirs='https://www.google.com/maps/dir/?api=1&destination='+q+'&travelmode=driving'+(me?'&origin='+me.lat+','+me.lng:'');
+ const status=c.free?'Free now':'Free at '+freeAt(p.etaMinutes);
+ const icon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>';
+ el.innerHTML='<div class="in"><div class="head"><div><div class="muted small">'+(c.free?'Closest free port':'Soonest port to free up')+'</div><h2>'+esc(p.station)+'</h2></div><span class="tag">'+esc(p.id)+'</span></div>'
+ +'<div class="facts"><div><b>'+p.powerKw+' kW</b><span>Power</span></div><div><b style="color:'+(c.free?'var(--free)':'var(--busy)')+'">'+status+'</b><span>Status</span></div><div><b>'+(c.d==null?'–':dTxt(c.d))+'</b><span>Distance</span></div></div>'
+ +'<div class="loc"><div><div class="lbl">Location</div><div class="addr">'+esc(L.addr)+'</div>'
+ +'<div class="walk"><span aria-hidden="true">🧍</span><i></i><b>'+(c.d==null?'?':dTxt(c.d))+'</b><i></i><span aria-hidden="true">🚗</span></div>'
+ +'<a class="btn white" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none" href="'+dirs+'" target="_blank" rel="noopener">'+icon+'How to get there</a></div>'
+ +'<div class="thumb"><iframe title="Map preview" loading="lazy" src="'+embed+'"></iframe><a href="'+dirs+'" target="_blank" rel="noopener" aria-label="Open directions in Google Maps" style="position:absolute;inset:0"></a></div></div>'
+ +(geoNote?'<p class="nnote">'+esc(geoNote)+' <button id="retry" type="button">Use my location</button></p>':(me?'':'<p class="nnote"><button id="retry" type="button">Use my location</button> to sort by distance.</p>'))+'</div>';
+ const r=$('retry');if(r)r.onclick=locate}
+
+/* ---------- Battery planner ---------- */
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const num=id=>+$(id).value||0;
+function estMin(kw){const need=Math.max(0,num('target')-num('charge')),k=Math.min(num('maxkw')||kw,kw);return k>0?Math.round(need/k*60/0.92):0}
+function battery(){
+ const cap=num('cap')||1,cur=clamp(num('charge')/cap*100,0,100),tgt=clamp(num('target')/cap*100,0,100);
+ $('bc').style.width=cur+'%';$('bt').style.left=cur+'%';$('bt').style.width=Math.max(tgt-cur,0)+'%';
+ $('sc').value=cur;$('st').value=tgt;$('bcl').textContent=Math.round(cur)+'%';$('btl').textContent=Math.round(tgt)+'%';
+ const nf=S&&nextFree(),kw=nf?nf.p.powerKw:(num('maxkw')||22),m=estMin(kw);
+ $('est').innerHTML=nf?'≈ <b>'+inTxt(m)+'</b> on '+esc(nf.p.id)+' ('+kw+' kW)'+(nf.now?'':' · starts at '+freeAt(nf.p.etaMinutes))+' · done around <b>'+fmt(toMin(S.clock)+m+(nf.now?0:Math.ceil(nf.p.etaMinutes)))+'</b>':'≈ <b>'+inTxt(m)+'</b> at '+kw+' kW'}
+$('sc').addEventListener('input',()=>{const cap=num('cap')||1,c=+$('sc').value;$('charge').value=(cap*c/100).toFixed(1);if(+$('st').value<c+1)$('target').value=(cap*Math.min(100,c+1)/100).toFixed(1);battery()});
+$('st').addEventListener('input',()=>{const cap=num('cap')||1,t=Math.max(+$('st').value,+$('sc').value+1);$('target').value=(cap*Math.min(100,t)/100).toFixed(1);battery()});
+['cap','charge','target','maxkw'].forEach(i=>$(i).addEventListener('input',battery));
+
+/* ---------- 2-hour timeline ---------- */
+function gantt(){
+ const H=120,ps=allPorts(),key=S.clock+ps.map(p=>p.station+p.id+p.status+(p.etaMinutes||'')).join();
+ if(gantt.k===key)return;gantt.k=key;
+ $('axis').innerHTML=[0,30,60,90,120].map(m=>'<span>'+(m?fmt(toMin(S.clock)+m):'now')+'</span>').join('');
+ $('gantt').innerHTML=ps.map(p=>{
+  let bar;
+  if(p.status==='OUT_OF_SERVICE')bar='<i class="gb off" style="width:100%">Out of service</i>';
+  else if(p.status==='AVAILABLE')bar='<i class="gb free" style="width:100%">Free now</i>';
+  else if(p.status==='OCCUPIED'){const w=clamp(p.etaMinutes/H*100,6,100);bar='<i class="gb busy" style="width:'+w+'%">until '+freeAt(p.etaMinutes)+'</i>'+(w<100?'<i class="gb free" style="width:'+(100-w)+'%">Free</i>':'')}
+  else bar='<i class="gb busy" style="width:100%">Reserved</i>';
+  return '<div class="grow" '+pa(p)+'><span class="gl">'+esc(p.id)+'<small>'+esc(p.station)+'</small></span><div class="gt">'+bar+'</div></div>'}).join('')}
+
+/* ---------- Port detail sheet ---------- */
+function openPort(pid){
+ const p=allPorts().find(x=>x.station+'|'+x.id===pid);if(!p)return;
+ const L=info(p.station),q=L.lat+','+L.lng,m=estMin(p.powerKw),busy=p.status==='OCCUPIED';
+ const stat=p.status==='AVAILABLE'?'<span style="color:var(--free)">Free now</span>':busy?'<span style="color:var(--busy)">Busy until '+freeAt(p.etaMinutes)+'</span>':p.status==='OUT_OF_SERVICE'?'Out of service':'Reserved';
+ const plan=p.status==='OUT_OF_SERVICE'?'':'<div class="est">Your charge here: ≈ <b>'+inTxt(m)+'</b>'+(busy?' · starts '+freeAt(p.etaMinutes)+', done around <b>'+fmt(toMin(S.clock)+Math.ceil(p.etaMinutes)+m)+'</b>':' · done around <b>'+fmt(toMin(S.clock)+m)+'</b>')+'</div>';
+ $('sheet').innerHTML='<div style="display:flex;justify-content:space-between;align-items:flex-start"><div><div class="muted small">'+esc(p.station)+'</div><h2 style="margin:0;font-size:24px">Port '+esc(p.id)+'</h2></div><span class="tag">'+p.powerKw+' kW</span></div>'
+ +'<div style="font-size:22px;font-weight:700;margin-top:10px">'+stat+'</div>'
+ +'<div class="sg"><div><b>'+p.powerKw+' kW</b><span>Power</span></div><div><b>'+(busy?p.percent+'%':'–')+'</b><span>Charged</span></div><div><b>'+(busy?inTxt(p.etaMinutes):p.status==='AVAILABLE'?'0 min':'–')+'</b><span>Wait</span></div></div>'
+ +(busy?'<div class="track"><i style="width:'+p.percent+'%"></i></div>':'')+plan
+ +'<div class="acts" style="margin-top:14px"><a class="btn go" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+q+'&travelmode=driving">➜ Directions</a><button class="btn white" id="shc" type="button">Close</button></div>';
+ $('shc').onclick=()=>$('sheet').close();
+ $('sheet').showModal()}
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').close()});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-pid]');if(t)openPort(t.dataset.pid)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const t=e.target.closest&&e.target.closest('[data-pid]');if(t){e.preventDefault();openPort(t.dataset.pid)}}});
+
+/* ---------- AI assistant ----------
+   askAssistant() is the single hook to connect a real model.
+   Replace its body with a call to your backend, e.g.
+   return (await call('assistant',{message:text, state:S})).reply;
+   Until then it answers from the live port data above. */
+async function askAssistant(text){
+ const t=text.toLowerCase(),nf=nextFree();
+ if(!S)return 'I can’t see the stations yet. Is the server running?';
+ if(/where|map|direction|closest|nearest|get there/.test(t)){const c=closest();return c?'The '+(c.free?'closest free':'soonest')+' port is '+c.p.id+' at '+c.p.station+(c.d!=null?' ('+dTxt(c.d)+' away)':'')+'. Tap “How to get there” on the card above for directions.':'No port is available right now.'}
+ if(/free|available|next|soon|when/.test(t)){
+  if(!nf)return 'All ports are out of service right now.';
+  return nf.now?nf.count+' port(s) free now. The fastest is '+nf.p.id+' at '+nf.p.station+' ('+nf.p.powerKw+' kW).':'Everything is busy. The first port frees at '+freeAt(nf.p.etaMinutes)+' ('+nf.p.id+', '+nf.p.station+', in '+inTxt(nf.p.etaMinutes)+').'}
+ if(/fast|quick|power|kw/.test(t)){
+  const f=allPorts().filter(p=>p.status==='AVAILABLE').sort((a,b)=>b.powerKw-a.powerKw)[0];
+  return f?'Fastest free port: '+f.id+' at '+f.station+', '+f.powerKw+' kW.':'No port is free right now, so I’d check the “Freeing soon” filter.'}
+ if(/queue|wait|position|my|status/.test(t)){
+  const v=S.vehicles.find(v=>mine.includes(v.vehicleId)&&(v.state==='CHARGING'||v.state==='WAITING'));
+  if(!v)return 'You have no active request. Fill in your vehicle details and I’ll find you a port.';
+  return v.state==='CHARGING'?'You’re charging on '+v.station+', port '+v.port+', '+v.percent+'% done, about '+inTxt(v.etaMinutes)+' left.':'You’re number '+v.position+' in the queue.'}
+ if(/priority|emergency|premium/.test(t))return 'Priority decides queue order when the operator uses “Priority first”: emergency, then premium, then standard.';
+ return 'I can help with free ports, wait times and your queue position. A full AI model can be connected here later.'}
+
+function say(who,txt){const d=document.createElement('div');d.className='m '+who;d.textContent=txt;$('msgs').appendChild(d);$('msgs').scrollTop=1e9}
+async function ask(text){text=text.trim();if(!text)return;say('me',text);say('bot',await askAssistant(text))}
+$('cf').addEventListener('submit',e=>{e.preventDefault();const v=$('ci').value;$('ci').value='';ask(v)});
+['When is the next port free?','Fastest free port?','What’s my status?'].forEach(q=>{const b=document.createElement('button');b.className='chip';b.type='button';b.textContent=q;b.onclick=()=>ask(q);$('sugg').appendChild(b)});
+say('bot','Hi! Ask me which port is free, when a busy one opens up, or where you are in the queue.');
+
+/* ---------- Notifications ---------- */
+let anyPort=false,snap=null;
+try{anyPort=localStorage.getItem('anyPort')==='1'}catch(e){}
+function toast(title,body,kind){
+ const t=document.createElement('div');t.className='toast '+(kind||'');
+ const d=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span');
+ b.textContent=title;s.className='muted small';s.textContent=body;d.append(b,s);
+ const x=document.createElement('button');x.className='x';x.type='button';x.setAttribute('aria-label','Dismiss');x.textContent='×';x.onclick=()=>t.remove();
+ t.append(d,x);$('toasts').appendChild(t);setTimeout(()=>t.remove(),12000)}
+function notify(title,body,kind){
+ toast(title,body,kind);
+ try{if('Notification' in window&&Notification.permission==='granted')new Notification(title,{body:body,tag:title+body})}catch(e){}
+ try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}}
+function bellLabel(){
+ const p='Notification' in window?Notification.permission:'denied';
+ $('bell').textContent=p==='granted'?'🔔 Alerts on':p==='denied'?'🔕 In-page alerts only':'🔔 Enable alerts'}
+function checkAlerts(){
+ const cur={v:{},p:{}};
+ S.vehicles.filter(v=>mine.includes(v.vehicleId)).forEach(v=>{cur.v[v.vehicleId]={s:v.state,st:v.station,pt:v.port,plate:v.plate}});
+ allPorts().forEach(p=>{cur.p[p.station+'|'+p.id]=p.status});
+ if(snap){
+  const mineDone=new Set(),hasWaiting=Object.values(cur.v).some(v=>v.s==='WAITING');
+  for(const id in cur.v){const a=snap.v[id],b=cur.v[id];if(!a)continue;
+   if(a.s==='WAITING'&&(b.s==='CHARGING'||b.s==='DONE'))notify('A port is free for you','Port '+b.pt+' at '+b.st+' is assigned to '+b.plate+'. Head over and plug in.','ok');
+   if(a.s!=='DONE'&&b.s==='DONE'){notify('Charging complete',b.plate+' is charged. Please unplug so the next driver can use the port.','ok');mineDone.add(b.st+'|'+b.pt)}}
+  if(anyPort||hasWaiting)for(const k in cur.p){
+   if(snap.p[k]==='OCCUPIED'&&cur.p[k]==='AVAILABLE'&&!mineDone.has(k)){const q=k.split('|');notify('A port just freed up','Port '+q[1]+' at '+q[0]+' is available now.')}}}
+ snap=cur}
+$('bell').addEventListener('click',async()=>{
+ if(!('Notification' in window)){toast('Not supported','This browser can’t show system notifications. You’ll still see alerts on this page.');return}
+ if(Notification.permission==='default')await Notification.requestPermission();
+ bellLabel();
+ if(Notification.permission==='granted')notify('Alerts are on','You’ll be told when your charge is done or a port frees up.','ok');
+ else toast('Notifications blocked','Allow them in the browser’s site settings to get alerts outside this tab.')});
+$('anyp').addEventListener('click',()=>{anyPort=!anyPort;$('anyp').setAttribute('aria-pressed',anyPort);try{localStorage.setItem('anyPort',anyPort?'1':'0')}catch(e){}});
+$('anyp').setAttribute('aria-pressed',anyPort);bellLabel();
+
+/* ---------- Account ---------- */
+(async()=>{
+ try{const r=await fetch('/api/me');if(!r.ok)throw 0;const u=await r.json();
+  $('plate').value=u.plate;$('model').value=(u.brand+' '+u.model).trim();
+  if(u.batteryKwh){$('cap').value=u.batteryKwh;$('charge').value=(u.batteryKwh*0.2).toFixed(1);$('target').value=(u.batteryKwh*0.9).toFixed(1)}
+  if(u.maxKw)$('maxkw').value=u.maxKw;
+  const a=$('acct');a.textContent='Hi, '+u.firstName+' · Sign out';a.href='#';
+  a.onclick=async e=>{e.preventDefault();await fetch('/api/logout',{method:'POST'});location.reload()};
+  battery();
+ }catch(e){}})();
+
+
+
+
+
+locate();refresh();setInterval(refresh,5000);
+</script>
+</body>
+</html>
