@@ -2,6 +2,7 @@ package com.team.evcharging.api;
 
 import com.team.evcharging.infrastructure.ChargingPort;
 import com.team.evcharging.infrastructure.ChargingStation;
+import com.team.evcharging.infrastructure.PortStatus;
 import com.team.evcharging.manager.ChargingManager;
 import com.team.evcharging.session.ChargingSession;
 import com.team.evcharging.strategy.ChargingRequest;
@@ -13,9 +14,11 @@ import com.team.evcharging.vehicle.Vehicle;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Backend logic for the web page. It uses the real project classes (stations, ports,
@@ -32,6 +35,8 @@ public class ChargingService {
     private final Map<String, Done> done = new HashMap<>();
     private final Map<String, String> priorities = new HashMap<>();
     private final Map<String, Long> arrivals = new HashMap<>();
+    /** Port a driver chose to reserve, as "station name|port id". Absent = any port. */
+    private final Map<String, String> wanted = new HashMap<>();
     private final List<String> log = new ArrayList<>();
     private ChargingManager manager;
     private String strategyKey;
@@ -49,6 +54,7 @@ public class ChargingService {
         done.clear();
         priorities.clear();
         arrivals.clear();
+        wanted.clear();
         log.clear();
         minute = 0;
         seq = 1;
@@ -79,10 +85,39 @@ public class ChargingService {
 
     /** Registers a vehicle, then gives it the best free port or puts it in the queue. */
     public synchronized String submit(Map<String, String> p) {
+        String want = null;
+        String wantStation = p.get("station");
+        String wantPort = p.get("port");
+        if (wantStation != null && !wantStation.isBlank() && wantPort != null && !wantPort.isBlank()) {
+            want = checkedPortKey(wantStation, wantPort);
+        }
         String id = add(text(p, "plate"), p.getOrDefault("model", ""),
                 number(p, "cap"), number(p, "charge"), number(p, "maxkw"),
-                number(p, "target"), p.get("priority"));
+                number(p, "target"), p.get("priority"), want);
         return vehicleJson(id, ordered());
+    }
+
+    /** Returns the key "station|port" for a port the driver may reserve, or throws if it does not exist or is out of service. */
+    private String checkedPortKey(String stationName, String portId) {
+        for (ChargingStation st : stations) {
+            if (!st.getName().equals(stationName)) {
+                continue;
+            }
+            for (ChargingPort port : st.getPorts()) {
+                if (port.getId().equals(portId)) {
+                    if (port.getStatus() == PortStatus.OUT_OF_SERVICE) {
+                        throw new IllegalArgumentException("That port is out of service");
+                    }
+                    return st.getName() + "|" + port.getId();
+                }
+            }
+        }
+        throw new IllegalArgumentException("Unknown port");
+    }
+
+    private String keyOf(ChargingPort port) {
+        ChargingStation st = stationOf(port);
+        return (st == null ? "" : st.getName()) + "|" + port.getId();
     }
 
     public synchronized String demo() {
@@ -156,6 +191,11 @@ public class ChargingService {
 
     private String add(String plate, String model, double cap, double charge,
                        double maxKw, double target, String priority) {
+        return add(plate, model, cap, charge, maxKw, target, priority, null);
+    }
+
+    private String add(String plate, String model, double cap, double charge,
+                       double maxKw, double target, String priority, String want) {
         String id = "V" + seq;
         Vehicle v = new ElectricVehicle(id, plate, model == null ? "" : model, cap, charge, maxKw);
         PriorityLevel level;
@@ -173,6 +213,9 @@ public class ChargingService {
         states.put(id, "WAITING");
         priorities.put(id, level.name());
         arrivals.put(id, minute);
+        if (want != null) {
+            wanted.put(id, want);
+        }
         manager.addRequest(r);
         log(plate + " arrived (" + level + ")");
         dispatch();
@@ -180,26 +223,54 @@ public class ChargingService {
     }
 
     private void dispatch() {
-        while (manager.getWaitingCount() > 0) {
-            List<ChargingPort> free = freePorts();
-            if (free.isEmpty()) {
-                return;
-            }
-            ChargingRequest r = manager.processNextRequest();
-            if (r == null) {
-                return;
-            }
-            Vehicle v = r.getVehicle();
-            ChargingPort best = free.get(0);
-            for (ChargingPort p : free) {
-                if (eff(p, v) > eff(best, v)) {
-                    best = p;
+        // Drivers who reserved a specific port that is still busy wait here, so they do not
+        // block everybody else, and are put back in the queue when this method ends.
+        List<ChargingRequest> held = new ArrayList<>();
+        try {
+            while (manager.getWaitingCount() > 0) {
+                List<ChargingPort> free = freePorts();
+                if (free.isEmpty()) {
+                    return;
                 }
+                ChargingRequest r = manager.processNextRequest();
+                if (r == null) {
+                    return;
+                }
+                Vehicle v = r.getVehicle();
+                String want = wanted.get(v.getId());
+                // Ports reserved by other waiting drivers are off limits to this one.
+                Set<String> reserved = new HashSet<>();
+                for (ChargingRequest w : manager.getWaitingQueue()) {
+                    String k = wanted.get(w.getVehicle().getId());
+                    if (k != null) {
+                        reserved.add(k);
+                    }
+                }
+                for (ChargingRequest h : held) {
+                    String k = wanted.get(h.getVehicle().getId());
+                    if (k != null) {
+                        reserved.add(k);
+                    }
+                }
+                ChargingPort best = null;
+                for (ChargingPort p : free) {
+                    String key = keyOf(p);
+                    boolean allowed = want != null ? key.equals(want) : !reserved.contains(key);
+                    if (allowed && (best == null || eff(p, v) > eff(best, v))) {
+                        best = p;
+                    }
+                }
+                if (best == null) {
+                    held.add(r);
+                    continue;
+                }
+                ChargingSession s = new ChargingSession(v, best, START.plusMinutes(minute), r.getTargetCharge());
+                best.occupy(s);
+                states.put(v.getId(), "CHARGING");
+                log(v.getLicensePlate() + " started on " + stationOf(best).getName() + ", " + best.getId());
             }
-            ChargingSession s = new ChargingSession(v, best, START.plusMinutes(minute), r.getTargetCharge());
-            best.occupy(s);
-            states.put(v.getId(), "CHARGING");
-            log(v.getLicensePlate() + " started on " + stationOf(best).getName() + ", " + best.getId());
+        } finally {
+            held.forEach(manager::addRequest);
         }
     }
 
@@ -310,7 +381,8 @@ public class ChargingService {
                 + ",\"arrival\":" + arrivals.getOrDefault(id, 0L)
                 + ",\"arrivalTime\":" + Json.q(START.plusMinutes(arrivals.getOrDefault(id, 0L)).toLocalTime().toString())
                 + ",\"maxKw\":" + Json.num(v.getMaxChargingPowerKw())
-                + ",\"capacityKwh\":" + Json.num(v.getBatteryCapacityKwh()) + "}";
+                + ",\"capacityKwh\":" + Json.num(v.getBatteryCapacityKwh())
+                + ",\"wants\":" + Json.q(wanted.get(id)) + "}";
     }
 
     public synchronized String stateJson() {
