@@ -393,7 +393,7 @@ function renderNear(){
  +'<div class="facts"><div><b>'+p.powerKw+' kW</b><span>Power</span></div><div><b style="color:'+(c.free?'var(--free)':'var(--busy)')+'">'+status+'</b><span>Status</span></div><div><b>'+(c.d==null?'–':dTxt(c.d))+'</b><span>Distance</span></div></div>'
  +'<div class="loc"><div><div class="lbl">Location</div><div class="addr">'+esc(L.addr)+'</div>'
  +'<div class="walk"><span aria-hidden="true">🧍</span><i></i><b>'+(c.d==null?'?':dTxt(c.d))+'</b><i></i><span aria-hidden="true">🚗</span></div>'
- +'<a class="btn white" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none" href="https://www.google.com/maps/search/?api=1&query='+q+'" target="_blank" rel="noopener">'+MAP_ICO+'Open in Google Maps</a></div>'
+ +'</div>'
  +'<div class="thumb" aria-hidden="true"><iframe title="Map preview" tabindex="-1" loading="lazy" src="'+embed+'"></iframe></div></div>'
  +'<div class="acts" style="margin-top:14px;grid-template-columns:1fr"><a class="btn go" href="'+dirs+'" target="_blank" rel="noopener">➜ How to get there</a></div>'
  +(geoNote?'<p class="nnote">'+esc(geoNote)+' <button id="retry" type="button">Use my location</button></p>':(me?'':'<p class="nnote"><button id="retry" type="button">Use my location</button> to sort by distance.</p>'))+'</div>';
