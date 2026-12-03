@@ -200,7 +200,7 @@ dialog[open]{animation:rise .3s both}
   </form>
 
   <section class="card">
-   <h2>Charging assistant <span class="ai">AI</span></h2>
+   <h2>Charging assistant <span class="ai" id="aiBadge">AI</span></h2>
    <div class="chat">
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="chips" id="sugg"></div>
@@ -384,33 +384,59 @@ $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').clos
 document.addEventListener('click',e=>{const t=e.target.closest('[data-pid]');if(t)openPort(t.dataset.pid)});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const t=e.target.closest&&e.target.closest('[data-pid]');if(t){e.preventDefault();openPort(t.dataset.pid)}}});
 
-/* ---------- AI assistant ----------
-   askAssistant() is the single hook to connect a real model.
-   Replace its body with a call to your backend, e.g.
-   return (await call('assistant',{message:text, state:S})).reply;
-   Until then it answers from the live port data above. */
-async function askAssistant(text){
+/* ---------- AI assistant (Gemini via /api/chat) ---------- */
+let chatSid=null;
+try{chatSid=sessionStorage.getItem('chatSid')}catch(e){}
+const saveSid=id=>{chatSid=id;try{sessionStorage.setItem('chatSid',id)}catch(e){}};
+
+/* Basic offline rules, used only if the server cannot be reached.
+   Paste the body of your OLD askAssistant() here, unchanged. */
+async function localAnswer(text){
  const t=text.toLowerCase(),nf=nextFree();
  if(!S)return 'I can’t see the stations yet. Is the server running?';
- if(/where|map|direction|closest|nearest|get there/.test(t)){const c=closest();return c?'The '+(c.free?'closest free':'soonest')+' port is '+c.p.id+' at '+c.p.station+(c.d!=null?' ('+dTxt(c.d)+' away)':'')+'. Tap “How to get there” on the card above for directions.':'No port is available right now.'}
  if(/free|available|next|soon|when/.test(t)){
   if(!nf)return 'All ports are out of service right now.';
-  return nf.now?nf.count+' port(s) free now. The fastest is '+nf.p.id+' at '+nf.p.station+' ('+nf.p.powerKw+' kW).':'Everything is busy. The first port frees at '+freeAt(nf.p.etaMinutes)+' ('+nf.p.id+', '+nf.p.station+', in '+inTxt(nf.p.etaMinutes)+').'}
- if(/fast|quick|power|kw/.test(t)){
-  const f=allPorts().filter(p=>p.status==='AVAILABLE').sort((a,b)=>b.powerKw-a.powerKw)[0];
-  return f?'Fastest free port: '+f.id+' at '+f.station+', '+f.powerKw+' kW.':'No port is free right now, so I’d check the “Freeing soon” filter.'}
- if(/queue|wait|position|my|status/.test(t)){
-  const v=S.vehicles.find(v=>mine.includes(v.vehicleId)&&(v.state==='CHARGING'||v.state==='WAITING'));
-  if(!v)return 'You have no active request. Fill in your vehicle details and I’ll find you a port.';
-  return v.state==='CHARGING'?'You’re charging on '+v.station+', port '+v.port+', '+v.percent+'% done, about '+inTxt(v.etaMinutes)+' left.':'You’re number '+v.position+' in the queue.'}
- if(/priority|emergency|premium/.test(t))return 'Priority decides queue order when the operator uses “Priority first”: emergency, then premium, then standard.';
- return 'I can help with free ports, wait times and your queue position. A full AI model can be connected here later.'}
+  return nf.now?nf.count+' port(s) free now. The fastest is '+nf.p.id+' at '+nf.p.station+'.':'Everything is busy. The first port frees at '+freeAt(nf.p.etaMinutes)+'.'}
+ return 'I can help with free ports, wait times and your queue position.'}
 
-function say(who,txt){const d=document.createElement('div');d.className='m '+who;d.textContent=txt;$('msgs').appendChild(d);$('msgs').scrollTop=1e9}
-async function ask(text){text=text.trim();if(!text)return;say('me',text);say('bot',await askAssistant(text))}
+function say(who,txt){const d=document.createElement('div');d.className='m '+who;d.textContent=txt;$('msgs').appendChild(d);$('msgs').scrollTop=1e9;return d}
+
+function setMode(mode){
+ if(mode==='ai')$('aiBadge').textContent='AI';
+ else if(mode==='fallback')$('aiBadge').textContent='Basic mode'}
+
+function addConfirm(bubble,p){
+ const row=document.createElement('div');row.className='chips';row.style.marginTop='8px';
+ const mk=(label,accept)=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=label;
+  b.onclick=()=>decide(accept);return b};
+ async function decide(accept){
+  row.querySelectorAll('button').forEach(x=>x.disabled=true);
+  try{
+   const r=await call('chat/confirm',{sessionId:chatSid,actionId:p.id,accept:accept});
+   row.remove();say('bot',r.reply);
+   if(r.createdVehicleId){mine.push(r.createdVehicleId);saveMine()}
+   if(r.refresh||r.createdVehicleId)await refresh();
+  }catch(e){row.remove();say('bot',e.message)}}
+ row.append(mk('Confirm',true),mk('Cancel',false));
+ bubble.appendChild(row);$('msgs').scrollTop=1e9}
+
+async function ask(text){
+ text=text.trim();if(!text)return;
+ say('me',text);
+ const b=say('bot','…');
+ let r;
+ try{r=await call('chat',{sessionId:chatSid,message:text,vehicleIds:mine})}
+ catch(e){b.textContent=e.message.startsWith('Cannot reach')?await localAnswer(text):e.message;return}
+ if(r.sessionId)saveSid(r.sessionId);
+ b.textContent=r.reply;setMode(r.mode);
+ if(r.notice){const n=document.createElement('div');n.className='small muted';n.style.marginTop='6px';n.textContent=r.notice;b.appendChild(n)}
+ if(r.pending)addConfirm(b,r.pending);
+ $('msgs').scrollTop=1e9}
+
 $('cf').addEventListener('submit',e=>{e.preventDefault();const v=$('ci').value;$('ci').value='';ask(v)});
 ['When is the next port free?','Fastest free port?','What’s my status?'].forEach(q=>{const b=document.createElement('button');b.className='chip';b.type='button';b.textContent=q;b.onclick=()=>ask(q);$('sugg').appendChild(b)});
-say('bot','Hi! Ask me which port is free, when a busy one opens up, or where you are in the queue.');
+say('bot','Hi! Ask me which port is free, when a busy one opens up, or ask me to book a charge for you.');
+call('chat/status').then(s=>{$('aiBadge').textContent=s.aiConfigured?'AI':'Basic mode'}).catch(()=>{});
 
 /* ---------- Notifications ---------- */
 let anyPort=false,snap=null;
