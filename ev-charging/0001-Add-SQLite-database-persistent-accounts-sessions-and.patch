@@ -1,0 +1,707 @@
+From 145862de90d4dd094c7fecb63a342131324cf1c7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 3 Dec 2026 20:46:10 +0100
+Subject: [PATCH] Add SQLite database: persistent accounts, sessions and
+ reservations
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016sADUeRX8Mqy6uYSQgsEoK
+---
+ ev-charging/.gitignore                        |   5 +
+ ev-charging/pom.xml                           |   6 +
+ .../com/team/evcharging/api/Accounts.java     | 192 ++++++++++++++----
+ .../com/team/evcharging/api/ApiServer.java    |  30 ++-
+ .../com/team/evcharging/api/Database.java     |  64 ++++++
+ .../team/evcharging/api/ReservationStore.java | 116 +++++++++++
+ ev-charging/src/main/resources/db/schema.sql  |  35 ++++
+ .../src/main/resources/web/driver.html        |   1 +
+ .../com/team/evcharging/api/AccountsTest.java |  45 +++-
+ 9 files changed, 451 insertions(+), 43 deletions(-)
+ create mode 100644 ev-charging/src/main/java/com/team/evcharging/api/Database.java
+ create mode 100644 ev-charging/src/main/java/com/team/evcharging/api/ReservationStore.java
+ create mode 100644 ev-charging/src/main/resources/db/schema.sql
+
+diff --git a/ev-charging/.gitignore b/ev-charging/.gitignore
+index b012910..ac15c03 100644
+--- a/ev-charging/.gitignore
++++ b/ev-charging/.gitignore
+@@ -16,3 +16,8 @@ Thumbs.db
+ 
+ # Logs
+ *.log
++
++# Local database: contains password hashes, never commit it
++*.db
++*.db-wal
++*.db-shm
+diff --git a/ev-charging/pom.xml b/ev-charging/pom.xml
+index 5fb913c..2b54b4b 100644
+--- a/ev-charging/pom.xml
++++ b/ev-charging/pom.xml
+@@ -17,6 +17,12 @@
+   </properties>
+ 
+   <dependencies>
++    <!-- SQLite database (ev-charging.db) for accounts and reservations -->
++    <dependency>
++      <groupId>org.xerial</groupId>
++      <artifactId>sqlite-jdbc</artifactId>
++      <version>3.46.1.3</version>
++    </dependency>
+     <dependency>
+       <groupId>org.junit.jupiter</groupId>
+       <artifactId>junit-jupiter</artifactId>
+diff --git a/ev-charging/src/main/java/com/team/evcharging/api/Accounts.java b/ev-charging/src/main/java/com/team/evcharging/api/Accounts.java
+index d55b3af..51fbaeb 100644
+--- a/ev-charging/src/main/java/com/team/evcharging/api/Accounts.java
++++ b/ev-charging/src/main/java/com/team/evcharging/api/Accounts.java
+@@ -2,28 +2,39 @@ package com.team.evcharging.api;
+ 
+ import java.security.GeneralSecurityException;
+ import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
+ import java.security.SecureRandom;
++import java.sql.Connection;
++import java.sql.PreparedStatement;
++import java.sql.ResultSet;
++import java.sql.SQLException;
++import java.sql.Types;
++import java.time.Instant;
+ import java.util.Base64;
+-import java.util.HashMap;
++import java.util.HexFormat;
+ import java.util.Locale;
+ import java.util.Map;
+ import java.util.regex.Pattern;
+ import javax.crypto.SecretKeyFactory;
+ import javax.crypto.spec.PBEKeySpec;
+ 
+-/** Demo-level accounts kept in memory: salted PBKDF2 password hashes and random session tokens. */
++/**
++ * Accounts stored in the SQLite database: salted PBKDF2 password hashes and random session
++ * tokens. Only a SHA-256 of each token is stored, so a copy of the database cannot be used
++ * to sign in. Accounts and sessions survive a server restart.
++ */
+ final class Accounts {
+     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+     private static final Pattern PHONE = Pattern.compile("^\\+?[0-9]{8,15}$");
++    private static final long SESSION_SECONDS = 24 * 60 * 60;
+ 
+-    private record User(String first, String last, String email, String phone, String brand,
+-                        String model, String plate, double battery, double maxKw,
+-                        byte[] salt, byte[] hash) { }
+-
+-    private final Map<String, User> users = new HashMap<>();
+-    private final Map<String, String> sessions = new HashMap<>();
++    private final Database db;
+     private final SecureRandom random = new SecureRandom();
+ 
++    Accounts(Database db) {
++        this.db = db;
++    }
++
+     /** Creates an account and returns a session token. */
+     synchronized String register(Map<String, String> p) {
+         String first = field(p, "firstName", "First name", 60);
+@@ -48,58 +59,171 @@ final class Accounts {
+         }
+         double battery = optional(p, "battery", "Battery capacity");
+         double maxKw = optional(p, "maxKw", "Max charging power");
+-        if (users.containsKey(email)) {
+-            throw new IllegalArgumentException("An account with this email already exists.");
+-        }
+-        byte[] salt = new byte[16];
+-        random.nextBytes(salt);
+-        users.put(email, new User(first, last, email, phone, brand, model, plate,
+-                battery, maxKw, salt, hash(password, salt)));
+-        return newSession(email);
++
++        try (Connection c = db.connect()) {
++            try (PreparedStatement q = c.prepareStatement("SELECT 1 FROM users WHERE email = ?")) {
++                q.setString(1, email);
++                try (ResultSet r = q.executeQuery()) {
++                    if (r.next()) {
++                        throw new IllegalArgumentException("An account with this email already exists.");
++                    }
++                }
++            }
++            byte[] salt = new byte[16];
++            random.nextBytes(salt);
++            try (PreparedStatement ins = c.prepareStatement("INSERT INTO users (email, first_name, last_name, phone, brand, model, plate, battery_kwh, max_kw, salt, hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
++                ins.setString(1, email);
++                ins.setString(2, first);
++                ins.setString(3, last);
++                ins.setString(4, phone);
++                ins.setString(5, brand);
++                ins.setString(6, model);
++                ins.setString(7, plate);
++                if (battery > 0) {
++                    ins.setDouble(8, battery);
++                } else {
++                    ins.setNull(8, Types.REAL);
++                }
++                if (maxKw > 0) {
++                    ins.setDouble(9, maxKw);
++                } else {
++                    ins.setNull(9, Types.REAL);
++                }
++                ins.setBytes(10, salt);
++                ins.setBytes(11, hash(password, salt));
++                ins.setLong(12, now());
++                ins.executeUpdate();
++            }
++            return newSession(c, userIdByEmail(c, email));
++        } catch (SQLException e) {
++            throw new Database.DatabaseException("Cannot create the account", e);
++        }
+     }
+ 
+     /** Checks the password and returns a session token. */
+     synchronized String login(String email, String password) {
+-        User u = users.get(email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
++        String wanted = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+         if (password == null || password.isEmpty()) {
+             throw new IllegalArgumentException("Incorrect email or password.");
+         }
+-        byte[] h = hash(password, u != null ? u.salt() : new byte[16]);
+-        if (u == null || !MessageDigest.isEqual(h, u.hash())) {
+-            throw new IllegalArgumentException("Incorrect email or password.");
++        try (Connection c = db.connect();
++             PreparedStatement q = c.prepareStatement("SELECT id, salt, hash FROM users WHERE email = ?")) {
++            q.setString(1, wanted);
++            try (ResultSet r = q.executeQuery()) {
++                boolean found = r.next();
++                // Hash even when the email is unknown, so timing does not reveal which emails exist.
++                byte[] h = hash(password, found ? r.getBytes("salt") : new byte[16]);
++                if (!found || !MessageDigest.isEqual(h, r.getBytes("hash"))) {
++                    throw new IllegalArgumentException("Incorrect email or password.");
++                }
++                return newSession(c, r.getLong("id"));
++            }
++        } catch (SQLException e) {
++            throw new Database.DatabaseException("Cannot sign in", e);
+         }
+-        return newSession(u.email());
+     }
+ 
+     synchronized void logout(String token) {
+-        if (token != null) {
+-            sessions.remove(token);
++        if (token == null) {
++            return;
++        }
++        try (Connection c = db.connect();
++             PreparedStatement q = c.prepareStatement("DELETE FROM sessions WHERE token_hash = ?")) {
++            q.setString(1, sha256(token));
++            q.executeUpdate();
++        } catch (SQLException e) {
++            throw new Database.DatabaseException("Cannot sign out", e);
++        }
++    }
++
++    /** Id of the signed-in user, or null if the token is missing, unknown or expired. */
++    synchronized Long userId(String token) {
++        if (token == null) {
++            return null;
++        }
++        try (Connection c = db.connect();
++             PreparedStatement q = c.prepareStatement("SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?")) {
++            q.setString(1, sha256(token));
++            q.setLong(2, now());
++            try (ResultSet r = q.executeQuery()) {
++                return r.next() ? r.getLong("user_id") : null;
++            }
++        } catch (SQLException e) {
++            throw new Database.DatabaseException("Cannot read the session", e);
+         }
+     }
+ 
+     /** Profile of the signed-in user as JSON, or null if the token is not valid. Never includes the password. */
+     synchronized String meJson(String token) {
+-        String email = token == null ? null : sessions.get(token);
+-        User u = email == null ? null : users.get(email);
+-        if (u == null) {
++        if (token == null) {
+             return null;
+         }
+-        return "{\"firstName\":" + Json.q(u.first()) + ",\"lastName\":" + Json.q(u.last())
+-                + ",\"email\":" + Json.q(u.email()) + ",\"phone\":" + Json.q(u.phone())
+-                + ",\"brand\":" + Json.q(u.brand()) + ",\"model\":" + Json.q(u.model())
+-                + ",\"plate\":" + Json.q(u.plate())
+-                + ",\"batteryKwh\":" + (u.battery() > 0 ? Json.num(u.battery()) : "null")
+-                + ",\"maxKw\":" + (u.maxKw() > 0 ? Json.num(u.maxKw()) : "null") + "}";
++        try (Connection c = db.connect();
++             PreparedStatement q = c.prepareStatement("SELECT u.first_name, u.last_name, u.email, u.phone, u.brand, u.model, u.plate, u.battery_kwh, u.max_kw FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?")) {
++            q.setString(1, sha256(token));
++            q.setLong(2, now());
++            try (ResultSet r = q.executeQuery()) {
++                if (!r.next()) {
++                    return null;
++                }
++                double battery = r.getDouble("battery_kwh");
++                double maxKw = r.getDouble("max_kw");
++                return "{\"firstName\":" + Json.q(r.getString("first_name"))
++                        + ",\"lastName\":" + Json.q(r.getString("last_name"))
++                        + ",\"email\":" + Json.q(r.getString("email"))
++                        + ",\"phone\":" + Json.q(r.getString("phone"))
++                        + ",\"brand\":" + Json.q(r.getString("brand"))
++                        + ",\"model\":" + Json.q(r.getString("model"))
++                        + ",\"plate\":" + Json.q(r.getString("plate"))
++                        + ",\"batteryKwh\":" + (battery > 0 ? Json.num(battery) : "null")
++                        + ",\"maxKw\":" + (maxKw > 0 ? Json.num(maxKw) : "null") + "}";
++            }
++        } catch (SQLException e) {
++            throw new Database.DatabaseException("Cannot read the profile", e);
++        }
++    }
++
++    private long userIdByEmail(Connection c, String email) throws SQLException {
++        try (PreparedStatement q = c.prepareStatement("SELECT id FROM users WHERE email = ?")) {
++            q.setString(1, email);
++            try (ResultSet r = q.executeQuery()) {
++                if (!r.next()) {
++                    throw new SQLException("User not found after insert");
++                }
++                return r.getLong("id");
++            }
++        }
+     }
+ 
+-    private String newSession(String email) {
++    private String newSession(Connection c, long userId) throws SQLException {
++        try (PreparedStatement purge = c.prepareStatement("DELETE FROM sessions WHERE expires_at <= ?")) {
++            purge.setLong(1, now());
++            purge.executeUpdate();
++        }
+         byte[] raw = new byte[32];
+         random.nextBytes(raw);
+         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+-        sessions.put(token, email);
++        try (PreparedStatement ins = c.prepareStatement("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")) {
++            ins.setString(1, sha256(token));
++            ins.setLong(2, userId);
++            ins.setLong(3, now() + SESSION_SECONDS);
++            ins.executeUpdate();
++        }
+         return token;
+     }
+ 
++    private static long now() {
++        return Instant.now().getEpochSecond();
++    }
++
++    private static String sha256(String token) {
++        try {
++            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
++        } catch (NoSuchAlgorithmException e) {
++            throw new IllegalStateException("SHA-256 is not available", e);
++        }
++    }
++
+     private static byte[] hash(String password, byte[] salt) {
+         try {
+             PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, 120_000, 256);
+diff --git a/ev-charging/src/main/java/com/team/evcharging/api/ApiServer.java b/ev-charging/src/main/java/com/team/evcharging/api/ApiServer.java
+index 07e4078..c269f5d 100644
+--- a/ev-charging/src/main/java/com/team/evcharging/api/ApiServer.java
++++ b/ev-charging/src/main/java/com/team/evcharging/api/ApiServer.java
+@@ -15,7 +15,10 @@ public class ApiServer {
+     public static void main(String[] args) throws IOException {
+         int port = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
+         ChargingService service = new ChargingService();
+-        Accounts accounts = new Accounts();
++        // SQLite file in the folder you start the server from (override: -Devcharging.db=path)
++        Database db = Database.open(System.getProperty("evcharging.db", "ev-charging.db"));
++        Accounts accounts = new Accounts(db);
++        ReservationStore reservations = new ReservationStore(db);
+         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+ 
+         server.createContext("/api/", ex -> {
+@@ -31,13 +34,23 @@ public class ApiServer {
+                 String out;
+                 switch (ex.getRequestURI().getPath()) {
+                     case "/api/state" -> out = service.stateJson();
+-                    case "/api/requests" -> out = service.submit(in);
++                    case "/api/requests" -> {
++                        out = service.submit(in);
++                        reservations.record(Json.parseFlat(out).get("vehicleId"), accounts.userId(cookie(ex)),
++                                in.get("plate"), in.get("station"), in.get("port"), in.get("priority"));
++                    }
+                     case "/api/advance" -> out = service.advance(
+                             (int) Double.parseDouble(in.getOrDefault("minutes", "0")));
+                     case "/api/strategy" -> out = service.setStrategy(in.get("strategy"));
+-                    case "/api/cancel" -> out = service.cancel(in.get("vehicleId"));
++                    case "/api/cancel" -> {
++                        out = service.cancel(in.get("vehicleId"));
++                        reservations.cancel(in.get("vehicleId"));
++                    }
+                     case "/api/demo" -> out = service.demo();
+-                    case "/api/reset" -> out = service.reset();
++                    case "/api/reset" -> {
++                        out = service.reset();
++                        reservations.newRun();
++                    }
+                     case "/api/register" -> {
+                         String token = accounts.register(in);
+                         setCookie(ex, token);
+@@ -61,6 +74,15 @@ public class ApiServer {
+                         }
+                         out = me;
+                     }
++                    case "/api/my" -> out = reservations.myJson(accounts.userId(cookie(ex)));
++                    case "/api/history" -> {
++                        Long uid = accounts.userId(cookie(ex));
++                        if (uid == null) {
++                            send(ex, 401, Json.error("Not signed in"), "application/json");
++                            return;
++                        }
++                        out = reservations.historyJson(uid);
++                    }
+                     default -> {
+                         send(ex, 404, Json.error("Unknown endpoint"), "application/json");
+                         return;
+diff --git a/ev-charging/src/main/java/com/team/evcharging/api/Database.java b/ev-charging/src/main/java/com/team/evcharging/api/Database.java
+new file mode 100644
+index 0000000..bfd3895
+--- /dev/null
++++ b/ev-charging/src/main/java/com/team/evcharging/api/Database.java
+@@ -0,0 +1,64 @@
++package com.team.evcharging.api;
++
++import java.io.IOException;
++import java.io.InputStream;
++import java.nio.charset.StandardCharsets;
++import java.sql.Connection;
++import java.sql.DriverManager;
++import java.sql.SQLException;
++import java.sql.Statement;
++
++/**
++ * SQLite storage in one file (for example ev-charging.db). Needs the org.xerial:sqlite-jdbc
++ * dependency. The file holds password hashes, so it must never be committed to Git.
++ */
++final class Database {
++    /** Unchecked, so ApiServer answers a database problem with a 500 and not a 400. */
++    static final class DatabaseException extends RuntimeException {
++        DatabaseException(String message, Throwable cause) {
++            super(message, cause);
++        }
++    }
++
++    private final String url;
++
++    private Database(String file) {
++        this.url = "jdbc:sqlite:" + file;
++    }
++
++    /** Opens the file (creating it and the tables on first use). */
++    static Database open(String file) {
++        Database db = new Database(file);
++        db.createTables();
++        return db;
++    }
++
++    /** A new connection. Close it after use (try-with-resources). */
++    Connection connect() throws SQLException {
++        Connection c = DriverManager.getConnection(url);
++        try (Statement s = c.createStatement()) {
++            s.execute("PRAGMA foreign_keys = ON");
++            s.execute("PRAGMA busy_timeout = 5000");
++        }
++        return c;
++    }
++
++    private void createTables() {
++        try (InputStream in = Database.class.getResourceAsStream("/db/schema.sql")) {
++            if (in == null) {
++                throw new IllegalStateException("db/schema.sql is missing from the resources");
++            }
++            String sql = new String(in.readAllBytes(), StandardCharsets.UTF_8);
++            try (Connection c = connect(); Statement s = c.createStatement()) {
++                s.execute("PRAGMA journal_mode = WAL");
++                for (String statement : sql.split(";")) {
++                    if (!statement.isBlank()) {
++                        s.execute(statement);
++                    }
++                }
++            }
++        } catch (IOException | SQLException e) {
++            throw new DatabaseException("Cannot open the database", e);
++        }
++    }
++}
+diff --git a/ev-charging/src/main/java/com/team/evcharging/api/ReservationStore.java b/ev-charging/src/main/java/com/team/evcharging/api/ReservationStore.java
+new file mode 100644
+index 0000000..358c44a
+--- /dev/null
++++ b/ev-charging/src/main/java/com/team/evcharging/api/ReservationStore.java
+@@ -0,0 +1,116 @@
++package com.team.evcharging.api;
++
++import java.sql.Connection;
++import java.sql.PreparedStatement;
++import java.sql.ResultSet;
++import java.sql.SQLException;
++import java.sql.Types;
++import java.time.Instant;
++
++/**
++ * Records who reserved what in the database. The live state of the ports stays in
++ * ChargingService (shown by /api/state to every signed-in or anonymous visitor); this
++ * table links each reservation to an account, so "My charging" works on any device
++ * and every user keeps a history.
++ *
++ * Vehicle ids (V1, V2, ...) restart from V1 whenever the server restarts or is reset,
++ * so each row carries a run id and only rows of the current run are shown as live.
++ */
++final class ReservationStore {
++    private final Database db;
++    private volatile long runId = System.currentTimeMillis();
++
++    ReservationStore(Database db) {
++        this.db = db;
++    }
++
++    /** Call when the simulation is reset: ids start again from V1. */
++    void newRun() {
++        runId = System.currentTimeMillis();
++    }
++
++    /** Saves a reservation. A failure is logged and never blocks the booking itself. */
++    void record(String vehicleId, Long userId, String plate, String station, String port, String priority) {
++        try (Connection c = db.connect();
++             PreparedStatement q = c.prepareStatement("INSERT INTO reservations (run_id, vehicle_id, user_id, plate, station, port, priority, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?)")) {
++            q.setLong(1, runId);
++            q.setString(2, vehicleId);
++            if (userId == null) {
++                q.setNull(3, Types.INTEGER);
++            } else {
++                q.setLong(3, userId);
++            }
++            q.setString(4, plate == null ? "" : plate);
++            q.setString(5, blankToNull(station));
++            q.setString(6, blankToNull(port));
++            q.setString(7, priority == null ? "standard" : priority);
++            q.setLong(8, Instant.now().getEpochSecond());
++            q.executeUpdate();
++        } catch (SQLException e) {
++            System.err.println("Could not save reservation " + vehicleId + ": " + e.getMessage());
++        }
++    }
++
++    void cancel(String vehicleId) {
++        try (Connection c = db.connect();
++             PreparedStatement q = c.prepareStatement("UPDATE reservations SET status = 'CANCELLED' WHERE run_id = ? AND vehicle_id = ?")) {
++            q.setLong(1, runId);
++            q.setString(2, vehicleId);
++            q.executeUpdate();
++        } catch (SQLException e) {
++            System.err.println("Could not update reservation " + vehicleId + ": " + e.getMessage());
++        }
++    }
++
++    /** {"vehicleIds":[...]}: this user's reservations in the current run, so the page can show them on any device. */
++    String myJson(Long userId) {
++        StringBuilder b = new StringBuilder("{\"vehicleIds\":[");
++        if (userId != null) {
++            try (Connection c = db.connect();
++                 PreparedStatement q = c.prepareStatement("SELECT vehicle_id FROM reservations WHERE user_id = ? AND run_id = ? AND status = 'ACTIVE' ORDER BY id")) {
++                q.setLong(1, userId);
++                q.setLong(2, runId);
++                try (ResultSet r = q.executeQuery()) {
++                    boolean first = true;
++                    while (r.next()) {
++                        b.append(first ? "" : ",").append(Json.q(r.getString("vehicle_id")));
++                        first = false;
++                    }
++                }
++            } catch (SQLException e) {
++                throw new Database.DatabaseException("Cannot read reservations", e);
++            }
++        }
++        return b.append("]}").toString();
++    }
++
++    /** The user's last 50 reservations, newest first, from every run. */
++    String historyJson(long userId) {
++        StringBuilder b = new StringBuilder("{\"reservations\":[");
++        try (Connection c = db.connect();
++             PreparedStatement q = c.prepareStatement("SELECT vehicle_id, plate, station, port, priority, status, created_at FROM reservations WHERE user_id = ? ORDER BY id DESC LIMIT 50")) {
++            q.setLong(1, userId);
++            try (ResultSet r = q.executeQuery()) {
++                boolean first = true;
++                while (r.next()) {
++                    b.append(first ? "" : ",")
++                            .append("{\"vehicleId\":").append(Json.q(r.getString("vehicle_id")))
++                            .append(",\"plate\":").append(Json.q(r.getString("plate")))
++                            .append(",\"station\":").append(Json.q(r.getString("station")))
++                            .append(",\"port\":").append(Json.q(r.getString("port")))
++                            .append(",\"priority\":").append(Json.q(r.getString("priority")))
++                            .append(",\"status\":").append(Json.q(r.getString("status")))
++                            .append(",\"createdAt\":").append(r.getLong("created_at")).append("}");
++                    first = false;
++                }
++            }
++        } catch (SQLException e) {
++            throw new Database.DatabaseException("Cannot read the history", e);
++        }
++        return b.append("]}").toString();
++    }
++
++    private static String blankToNull(String s) {
++        return s == null || s.isBlank() ? null : s;
++    }
++}
+diff --git a/ev-charging/src/main/resources/db/schema.sql b/ev-charging/src/main/resources/db/schema.sql
+new file mode 100644
+index 0000000..5f71b35
+--- /dev/null
++++ b/ev-charging/src/main/resources/db/schema.sql
+@@ -0,0 +1,35 @@
++CREATE TABLE IF NOT EXISTS users (
++  id INTEGER PRIMARY KEY AUTOINCREMENT,
++  email TEXT NOT NULL UNIQUE,
++  first_name TEXT NOT NULL,
++  last_name TEXT NOT NULL,
++  phone TEXT NOT NULL,
++  brand TEXT NOT NULL,
++  model TEXT NOT NULL,
++  plate TEXT NOT NULL,
++  battery_kwh REAL,
++  max_kw REAL,
++  salt BLOB NOT NULL,
++  hash BLOB NOT NULL,
++  created_at INTEGER NOT NULL
++);
++CREATE TABLE IF NOT EXISTS sessions (
++  token_hash TEXT PRIMARY KEY,
++  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
++  expires_at INTEGER NOT NULL
++);
++CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
++CREATE TABLE IF NOT EXISTS reservations (
++  id INTEGER PRIMARY KEY AUTOINCREMENT,
++  run_id INTEGER NOT NULL,
++  vehicle_id TEXT NOT NULL,
++  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
++  plate TEXT NOT NULL,
++  station TEXT,
++  port TEXT,
++  priority TEXT NOT NULL,
++  status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'CANCELLED')),
++  created_at INTEGER NOT NULL,
++  UNIQUE (run_id, vehicle_id)
++);
++CREATE INDEX IF NOT EXISTS idx_reservations_user ON reservations(user_id, run_id);
+diff --git a/ev-charging/src/main/resources/web/driver.html b/ev-charging/src/main/resources/web/driver.html
+index 67fd2f7..ad38d2d 100644
+--- a/ev-charging/src/main/resources/web/driver.html
++++ b/ev-charging/src/main/resources/web/driver.html
+@@ -549,6 +549,7 @@ $('anyp').setAttribute('aria-pressed',anyPort);bellLabel();
+   if(u.maxKw)$('maxkw').value=u.maxKw;
+   const a=$('acct');a.textContent='Hi, '+u.firstName+' · Sign out';a.href='#';
+   a.onclick=async e=>{e.preventDefault();await fetch('/api/logout',{method:'POST'});location.reload()};
++  try{const m=await fetch('/api/my');if(m.ok){const j=await m.json();(j.vehicleIds||[]).forEach(id=>{if(!mine.includes(id))mine.push(id)});saveMine();if(S)render()}}catch(e){}
+   battery();
+  }catch(e){}})();
+ 
+diff --git a/ev-charging/src/test/java/com/team/evcharging/api/AccountsTest.java b/ev-charging/src/test/java/com/team/evcharging/api/AccountsTest.java
+index 7a4dbd0..838f079 100644
+--- a/ev-charging/src/test/java/com/team/evcharging/api/AccountsTest.java
++++ b/ev-charging/src/test/java/com/team/evcharging/api/AccountsTest.java
+@@ -2,10 +2,19 @@ package com.team.evcharging.api;
+ 
+ import static org.junit.jupiter.api.Assertions.*;
+ 
++import java.nio.file.Path;
+ import java.util.Map;
+ import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.io.TempDir;
+ 
+ class AccountsTest {
++    @TempDir
++    Path dir;
++
++    private Accounts newAccounts() {
++        return new Accounts(Database.open(dir.resolve("test.db").toString()));
++    }
++
+     private static Map<String, String> form(String email) {
+         return Json.parseFlat("{\"firstName\":\"Amira\",\"lastName\":\"Ben\",\"email\":\"" + email
+                 + "\",\"phone\":\"+216 20 123 456\",\"password\":\"correct horse\",\"brand\":\"Renault\","
+@@ -14,7 +23,7 @@ class AccountsTest {
+ 
+     @Test
+     void registerSignsInAndNeverReturnsThePassword() {
+-        Accounts a = new Accounts();
++        Accounts a = newAccounts();
+         String token = a.register(form("a@b.tn"));
+         String me = a.meJson(token);
+         assertTrue(me.contains("\"email\":\"a@b.tn\""));
+@@ -26,14 +35,14 @@ class AccountsTest {
+ 
+     @Test
+     void duplicateEmailIsRejectedIgnoringCase() {
+-        Accounts a = new Accounts();
++        Accounts a = newAccounts();
+         a.register(form("a@b.tn"));
+         assertThrows(IllegalArgumentException.class, () -> a.register(form("A@B.TN")));
+     }
+ 
+     @Test
+     void loginAcceptsTheRightPasswordOnly() {
+-        Accounts a = new Accounts();
++        Accounts a = newAccounts();
+         a.register(form("a@b.tn"));
+         assertNotNull(a.meJson(a.login("A@b.tn", "correct horse")));
+         assertThrows(IllegalArgumentException.class, () -> a.login("a@b.tn", "wrong password"));
+@@ -43,7 +52,7 @@ class AccountsTest {
+ 
+     @Test
+     void invalidInputIsRejected() {
+-        Accounts a = new Accounts();
++        Accounts a = newAccounts();
+         Map<String, String> badEmail = form("not-an-email");
+         assertThrows(IllegalArgumentException.class, () -> a.register(badEmail));
+         Map<String, String> badPhone = form("x@y.tn");
+@@ -56,10 +65,36 @@ class AccountsTest {
+ 
+     @Test
+     void logoutEndsTheSession() {
+-        Accounts a = new Accounts();
++        Accounts a = newAccounts();
+         String token = a.register(form("a@b.tn"));
+         a.logout(token);
+         assertNull(a.meJson(token));
+         assertNull(a.meJson(null));
+     }
++
++    @Test
++    void accountsAndSessionsSurviveARestart() {
++        String file = dir.resolve("persist.db").toString();
++        Accounts first = new Accounts(Database.open(file));
++        String token = first.register(form("a@b.tn"));
++        Accounts second = new Accounts(Database.open(file));
++        assertNotNull(second.meJson(token));
++        assertNotNull(second.login("a@b.tn", "correct horse"));
++    }
++
++    @Test
++    void reservationsAreLinkedToTheirOwner() {
++        Database db = Database.open(dir.resolve("res.db").toString());
++        Accounts a = new Accounts(db);
++        ReservationStore store = new ReservationStore(db);
++        Long ali = a.userId(a.register(form("ali@b.tn")));
++        Long sam = a.userId(a.register(form("sam@b.tn")));
++        store.record("V1", ali, "111 TUN 1", "S1", "P1", "standard");
++        store.record("V2", sam, "222 TUN 2", "S1", "P2", "premium");
++        assertEquals("{\"vehicleIds\":[\"V1\"]}", store.myJson(ali));
++        store.cancel("V1");
++        assertEquals("{\"vehicleIds\":[]}", store.myJson(ali));
++        assertTrue(store.historyJson(ali).contains("CANCELLED"));
++        assertFalse(store.historyJson(ali).contains("222 TUN 2"));
++    }
+ }
+-- 
+2.43.0
+
