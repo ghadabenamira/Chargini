@@ -2,6 +2,7 @@ package com.team.evcharging.api;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import com.team.evcharging.ai.ChatApi;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -72,6 +73,13 @@ public class ApiServer {
                 send(ex, 500, Json.error("Server error"), "application/json");
             }
         });
+
+        // AI Charging Assistant (optional): the rest of the application works without it.
+        try {
+            new ChatApi(service).register(server);
+        } catch (RuntimeException e) {
+            System.err.println("AI assistant disabled: " + e.getMessage());
+        }
 
         server.createContext("/", ex -> {
             String path = ex.getRequestURI().getPath();

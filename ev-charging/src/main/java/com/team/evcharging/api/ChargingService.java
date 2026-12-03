@@ -30,6 +30,8 @@ public class ChargingService {
     private final Map<String, Vehicle> vehicles = new LinkedHashMap<>();
     private final Map<String, String> states = new HashMap<>();
     private final Map<String, Done> done = new HashMap<>();
+    private final Map<String, String> priorities = new HashMap<>();
+    private final Map<String, Long> arrivals = new HashMap<>();
     private final List<String> log = new ArrayList<>();
     private ChargingManager manager;
     private String strategyKey;
@@ -45,6 +47,8 @@ public class ChargingService {
         vehicles.clear();
         states.clear();
         done.clear();
+        priorities.clear();
+        arrivals.clear();
         log.clear();
         minute = 0;
         seq = 1;
@@ -167,6 +171,8 @@ public class ChargingService {
         seq++;
         vehicles.put(id, v);
         states.put(id, "WAITING");
+        priorities.put(id, level.name());
+        arrivals.put(id, minute);
         manager.addRequest(r);
         log(plate + " arrived (" + level + ")");
         dispatch();
@@ -267,6 +273,7 @@ public class ChargingService {
         String station = null;
         String port = null;
         int etaMin = 0;
+        double energy = 0;
         int position = 0;
         if ("CHARGING".equals(state)) {
             for (ChargingStation st : stations) {
@@ -276,6 +283,7 @@ public class ChargingService {
                         station = st.getName();
                         port = p.getId();
                         etaMin = eta(p, s);
+                        energy = s.getEnergyDelivered();
                     }
                 }
             }
@@ -297,7 +305,12 @@ public class ChargingService {
                 + ",\"percent\":" + Math.round(v.getStateOfCharge()) + ",\"etaMinutes\":" + etaMin
                 + ",\"position\":" + position
                 + ",\"finishedAt\":" + Json.q(d == null ? null : START.plusMinutes(d.at()).toLocalTime().toString())
-                + ",\"kwh\":" + Json.num(d == null ? 0 : d.kwh()) + "}";
+                + ",\"kwh\":" + Json.num(d == null ? energy : d.kwh())
+                + ",\"priority\":" + Json.q(priorities.get(id))
+                + ",\"arrival\":" + arrivals.getOrDefault(id, 0L)
+                + ",\"arrivalTime\":" + Json.q(START.plusMinutes(arrivals.getOrDefault(id, 0L)).toLocalTime().toString())
+                + ",\"maxKw\":" + Json.num(v.getMaxChargingPowerKw())
+                + ",\"capacityKwh\":" + Json.num(v.getBatteryCapacityKwh()) + "}";
     }
 
     public synchronized String stateJson() {
@@ -332,7 +345,8 @@ public class ChargingService {
             b.append(i > 0 ? "," : "").append("{\"position\":").append(i + 1)
                     .append(",\"vehicleId\":").append(Json.q(r.getVehicle().getId()))
                     .append(",\"plate\":").append(Json.q(r.getVehicle().getLicensePlate()))
-                    .append(",\"priority\":").append(Json.q(String.valueOf(r.getPriorityLevel()))).append("}");
+                    .append(",\"priority\":").append(Json.q(String.valueOf(r.getPriorityLevel())))
+                    .append(",\"arrival\":").append(r.getArrivalTime()).append("}");
         }
         b.append("],\"vehicles\":[");
         boolean first = true;
