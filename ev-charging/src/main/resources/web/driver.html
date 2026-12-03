@@ -157,7 +157,7 @@ dialog[open]{animation:rise .3s both}
 <body>
 <div class="wrap">
 <header>
- <div class="brand"><span class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></span>Plug</div>
+ <div class="brand"><span class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></span>Plug</div> <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><a class="sos" id="sos" href="tel:198" aria-label="Emergency call: 198"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>Emergency call</a></div>
  <div style="display:flex;gap:8px;align-items:center"><a class="pill" id="acct" href="/signin.html" style="text-decoration:none;color:var(--ink)">Sign in</a><div class="pill">Station time <b id="clock">--:--</b></div></div>
 </header>
 
@@ -211,7 +211,7 @@ dialog[open]{animation:rise .3s both}
     <input id="target" type="number" step="any" value="54" tabindex="-1">
    </div>
    <label for="prio">Priority</label>
-   <select id="prio"><option value="standard">Standard</option><option value="premium">Premium</option><option value="emergency">Emergency</option></select>
+   <select id="prio"><option value="standard">Standard</option><option value="premium">Premium</option></select>
    <p class="err" id="err" role="alert"></p>
    <button class="btn main" type="submit">Find me a port</button>
    <div class="opts" id="opts" aria-live="polite" hidden></div>
@@ -549,6 +549,7 @@ $('anyp').setAttribute('aria-pressed',anyPort);bellLabel();
   if(u.maxKw)$('maxkw').value=u.maxKw;
   const a=$('acct');a.textContent='Hi, '+u.firstName+' · Sign out';a.href='#';
   a.onclick=async e=>{e.preventDefault();await fetch('/api/logout',{method:'POST'});location.reload()};
+  try{const m=await fetch('/api/my');if(m.ok){const j=await m.json();(j.vehicleIds||[]).forEach(id=>{if(!mine.includes(id))mine.push(id)});saveMine();if(S)render()}}catch(e){}
   battery();
  }catch(e){}})();
 
