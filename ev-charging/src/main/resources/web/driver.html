@@ -173,9 +173,9 @@ dialog[open]{animation:rise .3s both}
    <div class="axis" id="axis"></div><div id="gantt"></div>
   </section>
 
- <section class="card"><h2>My charging</h2>
- <div class="chips"><button class="chip" id="bell" type="button">🔔 Enable alerts</button><button class="chip" id="anyp" type="button" aria-pressed="false">Alert me when any port frees up</button></div>
- <div id="mine"></div></section>
+  <section class="card"><h2>My charging</h2>
+   <div class="chips"><button class="chip" id="bell" type="button">🔔 Enable alerts</button><button class="chip" id="anyp" type="button" aria-pressed="false">Alert me when any port frees up</button></div>
+   <div id="mine"></div></section>
  </div>
 
  <div class="stack">
@@ -261,7 +261,7 @@ function sessionHtml(v){
  return '<div class="sess"><div class="ring" style="--v:'+ring+'"><span>'+(v.state==='WAITING'?'#'+v.position:ring+'%')+'</span></div><div style="flex:1">'+txt+'<div class="small muted">'+esc(v.plate)+(v.model?' · '+esc(v.model):'')+'</div></div>'+cancel+'</div>'}
 
 function render(){
-   checkAlerts();
+ checkAlerts();
  const ap=allPorts(),total=ap.filter(p=>p.status!=='OUT_OF_SERVICE').length,free=ap.filter(p=>p.status==='AVAILABLE').length;
  $('clock').textContent=S.clock;
  $('avail').textContent='· '+free+' of '+total+' available';
@@ -317,6 +317,7 @@ function closest(){
  return{p:pool[0],free:ps.length>0,d:me?d(pool[0]):null}}
 function renderNear(){
  const el=$('near');if(!el)return;
+ const open=el.querySelector('.bigmap.open')!==null;
  if(!S){el.innerHTML='<div class="in muted">Loading…</div>';return}
  const c=closest();
  if(!c){el.innerHTML='<div class="in"><h2>No port available</h2><p class="muted">All ports are out of service right now.</p></div>';return}
@@ -326,14 +327,17 @@ function renderNear(){
  const embed='https://maps.google.com/maps?q='+q+'&z=16&output=embed';
  const dirs='https://www.google.com/maps/dir/?api=1&destination='+q+'&travelmode=driving'+(me?'&origin='+me.lat+','+me.lng:'');
  const status=c.free?'Free now':'Free at '+freeAt(p.etaMinutes);
- const icon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>';
  el.innerHTML='<div class="in"><div class="head"><div><div class="muted small">'+(c.free?'Closest free port':'Soonest port to free up')+'</div><h2>'+esc(p.station)+'</h2></div><span class="tag">'+esc(p.id)+'</span></div>'
  +'<div class="facts"><div><b>'+p.powerKw+' kW</b><span>Power</span></div><div><b style="color:'+(c.free?'var(--free)':'var(--busy)')+'">'+status+'</b><span>Status</span></div><div><b>'+(c.d==null?'–':dTxt(c.d))+'</b><span>Distance</span></div></div>'
  +'<div class="loc"><div><div class="lbl">Location</div><div class="addr">'+esc(L.addr)+'</div>'
  +'<div class="walk"><span aria-hidden="true">🧍</span><i></i><b>'+(c.d==null?'?':dTxt(c.d))+'</b><i></i><span aria-hidden="true">🚗</span></div>'
- +'<a class="btn white" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none" href="'+dirs+'" target="_blank" rel="noopener">'+icon+'How to get there</a></div>'
- +'<div class="thumb"><iframe title="Map preview" loading="lazy" src="'+embed+'"></iframe><a href="'+dirs+'" target="_blank" rel="noopener" aria-label="Open directions in Google Maps" style="position:absolute;inset:0"></a></div></div>'
+ +'<button class="btn white" style="width:100%" id="mapTog" type="button">'+(open?'Hide map':'On the map')+'</button></div>'
+ +'<div class="thumb"><iframe title="Map preview" loading="lazy" src="'+embed+'"></iframe><button id="thumbBtn" type="button" aria-label="Open map"></button></div></div>'
+ +'<div class="bigmap'+(open?' open':'')+'" id="bigmap"><iframe title="Map" loading="lazy" src="'+embed+'"></iframe></div>'
+ +'<div class="acts" style="margin-top:14px"><a class="btn go" href="'+dirs+'" target="_blank" rel="noopener">➜ How to get there</a><a class="btn white" href="https://www.google.com/maps/search/?api=1&query='+q+'" target="_blank" rel="noopener">Open in Google Maps</a></div>'
  +(geoNote?'<p class="nnote">'+esc(geoNote)+' <button id="retry" type="button">Use my location</button></p>':(me?'':'<p class="nnote"><button id="retry" type="button">Use my location</button> to sort by distance.</p>'))+'</div>';
+ const tog=()=>{const b=$('bigmap').classList.toggle('open');$('mapTog').textContent=b?'Hide map':'On the map'};
+ $('mapTog').onclick=tog;$('thumbBtn').onclick=tog;
  const r=$('retry');if(r)r.onclick=locate}
 
 /* ---------- Battery planner ---------- */
@@ -455,10 +459,6 @@ $('anyp').setAttribute('aria-pressed',anyPort);bellLabel();
   a.onclick=async e=>{e.preventDefault();await fetch('/api/logout',{method:'POST'});location.reload()};
   battery();
  }catch(e){}})();
-
-
-
-
 
 locate();refresh();setInterval(refresh,5000);
 </script>

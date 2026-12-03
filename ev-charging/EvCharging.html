@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Find a charging port</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F2F5F7;--card:#FFFFFF;--ink:#13202B;--muted:#55656F;--line:#D3DCE2;--free:#066B5B;--freebg:#DDF3EE;--busy:#8A5200;--busybg:#FBE3B0;--outbg:#E6EAEE;--accent:#1F5EFF;--accentink:#FFFFFF;--err:#B3261E;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F171E;--card:#16212A;--ink:#E7EEF3;--muted:#9AA9B5;--line:#2A3945;--free:#4CD1B9;--freebg:#123A35;--busy:#F0B24A;--busybg:#4A3711;--outbg:#222D36;--accent:#6D9BFF;--accentink:#0F171E;--err:#FF8A80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F171E;--card:#16212A;--ink:#E7EEF3;--muted:#9AA9B5;--line:#2A3945;--free:#4CD1B9;--freebg:#123A35;--busy:#F0B24A;--busybg:#4A3711;--outbg:#222D36;--accent:#6D9BFF;--accentink:#0F171E;--err:#FF8A80;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:clamp(26px,4.5vw,40px);line-height:1.1;margin:0 0 8px;font-weight:600;letter-spacing:-.02em}
+h2{font-size:16px;margin:0;font-weight:600}
+.sub{color:var(--muted);margin:0 0 22px;max-width:62ch}
+.grid{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
+@media(max-width:840px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.muted,.small{color:var(--muted)}
+.small{font-size:13px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px}
+button.primary{background:var(--accent);color:var(--accentink);border-color:var(--accent);width:100%;margin-top:16px;padding:11px;font-weight:600}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.err{color:var(--err);font-size:14px;min-height:20px;margin:10px 0 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.bar select{width:auto}
+.grow{flex:1}
+.clock{font-weight:600;font-size:20px;min-width:64px}
+.stname{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.tile{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:96px;background:var(--card)}
+.tile .fill{position:absolute;inset:0 auto 0 0;background:var(--busybg)}
+.tile>*{position:relative}
+.tile .fill{position:absolute}
+.tile.free{border-color:var(--free);background:var(--freebg)}
+.tile.out{background:var(--outbg);color:var(--muted)}
+.state{font-weight:600;font-size:14px}
+.free .state{color:var(--free)}
+.busy .state{color:var(--busy)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}
+@media(max-width:640px){.two{grid-template-columns:1fr}}
+ol,ul{margin:8px 0 0;padding-left:20px}
+li{margin:4px 0}
+.mine{padding:10px 0;border-top:1px solid var(--line)}
+.mine:first-of-type{border-top:0}
+.log{font-size:13px;color:var(--muted);max-height:180px;overflow:auto;margin-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Find a charging port</h1>
+<p class="sub">Enter your vehicle details to get the best available port, or a place in the queue. Everything runs in your browser and nothing is sent anywhere.</p>
+<div class="grid">
+<form class="card" id="f" novalidate>
+<h2>Your vehicle</h2>
+<label for="plate">Licence plate</label><input id="plate" value="123 TUN 4567" autocomplete="off">
+<label for="model">Model (optional)</label><input id="model" value="Renault Zoe" autocomplete="off">
+<div class="row2">
+<div><label for="cap">Battery (kWh)</label><input id="cap" type="number" step="any" value="60"></div>
+<div><label for="charge">Charge now (kWh)</label><input id="charge" type="number" step="any" value="12"></div>
+<div><label for="maxkw">Max power (kW)</label><input id="maxkw" type="number" step="any" value="50"></div>
+<div><label for="target">Charge to (kWh)</label><input id="target" type="number" step="any" value="54"></div>
+</div>
+<label for="prio">Priority</label>
+<select id="prio"><option value="standard">Standard</option><option value="premium">Premium</option><option value="emergency">Emergency</option></select>
+<p class="err" id="err" role="alert"></p>
+<button class="primary" type="submit">Find me a port</button>
+</form>
+<section>
+<div class="bar">
+<span class="clock" id="clock">08:00</span>
+<button data-adv="5">+5 min</button><button data-adv="15">+15 min</button><button data-adv="60">+1 hour</button>
+<span class="grow"></span>
+<label for="strat" class="small" style="margin:0">Queue order</label>
+<select id="strat"><option value="fcfs">First come, first served</option><option value="priority">Priority first</option></select>
+</div>
+<div class="bar"><span class="muted" id="avail"></span><span class="grow"></span><button id="demo">Add demo traffic</button><button id="reset">Reset</button></div>
+<div id="stations"></div>
+<div class="two">
+<div class="card"><h2>Your requests</h2><div id="mine"></div></div>
+<div class="card"><h2>Waiting queue</h2><div id="queue"></div></div>
+</div>
+<div class="log"><ul id="log"></ul></div>
+</section>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const START=480,W={standard:1,premium:2,emergency:3};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mkSt=(id,name,ps)=>({id,name,ports:ps.map(([i,kw])=>({id:i,kw,status:'free',session:null}))});
+let S=null;
+function fresh(){const s={clock:0,strategy:S?S.strategy:'fcfs',queue:[],mine:[],log:[],seq:1,stations:[mkSt('S1','Lac 2',[['P1',22],['P2',50],['P3',7.4]]),mkSt('S2','Centre-ville',[['P1',22],['P2',11]])]};s.stations[1].ports[1].status='out';return s}
+S=fresh();
+const fmt=m=>{m+=START;return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const eff=(p,v)=>Math.min(p.kw,v.maxKw);
+const etaOf=p=>Math.ceil((p.session.v.target-p.session.v.charge)/eff(p,p.session.v)*60);
+const log=t=>{S.log.unshift(fmt(S.clock)+'  '+t);S.log.length=Math.min(S.log.length,30)};
+function free(){const r=[];S.stations.forEach(s=>s.ports.forEach(p=>{if(p.status==='free')r.push([s,p])}));return r}
+const pick=v=>free().sort((a,b)=>eff(b[1],v)-eff(a[1],v))[0];
+function order(){const q=S.queue.slice();return q.sort(S.strategy==='fcfs'?(a,b)=>a.arrival-b.arrival||a.id-b.id:(a,b)=>W[b.priority]-W[a.priority]||a.arrival-b.arrival||a.id-b.id)}
+function etas(){const r=[];S.stations.forEach(s=>s.ports.forEach(p=>{if(p.status==='busy')r.push(etaOf(p))}));return r.sort((a,b)=>a-b)}
+function start(v,c){const[s,p]=c;p.status='busy';p.session={v};v.state='charging';log(v.plate+' started on '+s.name+', port '+p.id)}
+function dispatch(){while(S.queue.length&&free().length){const v=order()[0];S.queue.splice(S.queue.indexOf(v),1);start(v,pick(v))}}
+function arrive(v,mine){v.id=S.seq++;v.arrival=S.clock;v.mine=mine;if(mine)S.mine.push(v);log(v.plate+' arrived ('+v.priority+')');const c=pick(v);if(c)start(v,c);else{v.state='waiting';S.queue.push(v);log(v.plate+' is waiting, no free port')}}
+function tick(m){for(let i=0;i<m;i++){S.clock++;S.stations.forEach(s=>s.ports.forEach(p=>{if(p.status!=='busy')return;const v=p.session.v;v.charge+=Math.min(eff(p,v)/60,v.target-v.charge);if(v.target-v.charge<1e-9){v.charge=v.target;v.state='done';v.doneAt=S.clock;log(v.plate+' finished on '+s.name+', port '+p.id);p.status='free';p.session=null}}));dispatch()}render()}
+function cancel(id){const v=S.mine.find(x=>x.id===id);if(!v||v.state==='done'||v.state==='cancelled')return;if(v.state==='waiting')S.queue.splice(S.queue.indexOf(v),1);else S.stations.forEach(s=>s.ports.forEach(p=>{if(p.session&&p.session.v===v){p.status='free';p.session=null}}));v.state='cancelled';log(v.plate+' cancelled');dispatch();render()}
+function check(v){if(!v.plate)return 'Enter your licence plate.';
+if(!(v.cap>0))return 'Battery capacity must be above 0 kWh.';
+if(!(v.charge>=0&&v.charge<=v.cap))return 'Current charge must be between 0 and the battery capacity.';
+if(!(v.maxKw>0))return 'Maximum power must be above 0 kW.';
+if(!(v.target>v.charge&&v.target<=v.cap))return 'Charge-to must be above the current charge and no more than the battery capacity.';
+return ''}
+function tile(p){
+if(p.status==='out')return '<div class="tile out"><b>'+p.id+'</b> '+p.kw+' kW<div class="state">Out of service</div></div>';
+if(p.status==='free')return '<div class="tile free"><b>'+p.id+'</b> '+p.kw+' kW<div class="state">Available</div><div class="small">Ready for a vehicle</div></div>';
+const v=p.session.v,pct=Math.round(v.charge/v.cap*100);
+return '<div class="tile busy"><div class="fill" style="width:'+pct+'%"></div><b>'+p.id+'</b> '+p.kw+' kW<div class="state">Charging '+pct+'%</div><div class="small">'+esc(v.plate)+(v.mine?' (you)':'')+'<br>'+etaOf(p)+' min left</div></div>'}
+function status(v){
+if(v.state==='charging'){for(const s of S.stations)for(const p of s.ports)if(p.session&&p.session.v===v)return 'Assigned to '+esc(s.name)+', port '+p.id+' ('+eff(p,v)+' kW). Charging '+Math.round(v.charge/v.cap*100)+'%, about '+etaOf(p)+' min left.'}
+if(v.state==='waiting'){const o=order(),k=o.indexOf(v),et=etas();return 'Waiting, position '+(k+1)+' of '+o.length+'.'+(et[k]!=null?' A port should free up in about '+et[k]+' min.':'')}
+if(v.state==='done')return 'Finished at '+fmt(v.doneAt)+' with '+v.charge.toFixed(1)+' kWh.';
+return 'Cancelled.'}
+function render(){
+const total=S.stations.reduce((n,s)=>n+s.ports.filter(p=>p.status!=='out').length,0);
+$('clock').textContent=fmt(S.clock);
+$('avail').textContent=free().length+' of '+total+' ports available';
+$('strat').value=S.strategy;
+$('stations').innerHTML=S.stations.map(s=>'<div class="stname"><h2>'+esc(s.name)+'</h2><span class="muted small">'+s.ports.filter(p=>p.status==='free').length+' free</span></div><div class="tiles">'+s.ports.map(tile).join('')+'</div>').join('');
+$('mine').innerHTML=S.mine.length?S.mine.map(v=>'<div class="mine"><b>'+esc(v.plate)+'</b>'+(v.model?' '+esc(v.model):'')+'<div>'+status(v)+'</div>'+((v.state==='charging'||v.state==='waiting')?'<button data-cancel="'+v.id+'" style="margin-top:6px">Cancel</button>':'')+'</div>').join(''):'<p class="muted small">Submit your details to see where you are assigned.</p>';
+const o=order();
+$('queue').innerHTML=o.length?'<ol>'+o.map(v=>'<li>'+esc(v.plate)+(v.mine?' (you)':'')+' <span class="small">'+v.priority+'</span></li>').join('')+'</ol>':'<p class="muted small">No one is waiting.</p>';
+$('log').innerHTML=S.log.map(t=>'<li>'+esc(t)+'</li>').join('')}
+$('f').addEventListener('submit',e=>{e.preventDefault();
+const n=k=>parseFloat($(k).value);
+const v={plate:$('plate').value.trim(),model:$('model').value.trim(),cap:n('cap'),charge:n('charge'),maxKw:n('maxkw'),target:n('target'),priority:$('prio').value};
+const m=check(v);$('err').textContent=m;if(m)return;arrive(v,true);render()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cancel]');if(b)cancel(+b.dataset.cancel)});
+document.querySelectorAll('[data-adv]').forEach(b=>b.addEventListener('click',()=>tick(+b.dataset.adv)));
+$('strat').addEventListener('change',e=>{S.strategy=e.target.value;render()});
+$('reset').addEventListener('click',()=>{S=fresh();$('err').textContent='';render()});
+$('demo').addEventListener('click',()=>{[['DEMO-1','Zoe',52,10,50,45,'standard'],['DEMO-2','Leaf',40,5,50,35,'premium'],['DEMO-3','Kona',64,12,100,60,'standard'],['DEMO-4','ID.3',58,8,120,50,'emergency'],['DEMO-5','Model 3',75,10,170,70,'standard']].forEach(a=>arrive({plate:a[0],model:a[1],cap:a[2],charge:a[3],maxKw:a[4],target:a[5],priority:a[6]},false));render()});
+render();
+</script>
+</body>
+</html>
