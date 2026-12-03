@@ -1,4 +1,3 @@
-
 package com.team.evcharging.strategy;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -26,24 +25,21 @@ class PriorityBasedStrategyTest {
     @Test
     void shouldSelectHighestPriorityRequest() {
 
-        // Create requests with different priority levels.
+        // Create requests with available priority levels.
         ChargingRequest standard =
                 new ChargingRequest(vehicle(), 50, 1, PriorityLevel.STANDARD);
 
         ChargingRequest premium =
                 new ChargingRequest(vehicle(), 50, 2, PriorityLevel.PREMIUM);
 
-        ChargingRequest emergency =
-                new ChargingRequest(vehicle(), 50, 3, PriorityLevel.EMERGENCY);
-
         // Put them in a list where the highest priority is last.
         List<ChargingRequest> waiting =
-                Arrays.asList(standard, premium, emergency);
+                Arrays.asList(standard, premium);
 
         PriorityBasedStrategy strategy = new PriorityBasedStrategy();
 
-        // Emergency should be selected first.
-        assertSame(emergency, strategy.selectNext(waiting, LocalDateTime.now()));
+        // Premium should be selected first.
+        assertSame(premium, strategy.selectNext(waiting, LocalDateTime.now()));
     }
 
     @Test

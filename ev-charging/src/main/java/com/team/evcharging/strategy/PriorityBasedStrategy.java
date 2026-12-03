@@ -34,7 +34,7 @@ public class PriorityBasedStrategy implements ChargingStrategy {
                 continue;
             }
 
-            // Compare priorities: EMERGENCY (3) > PREMIUM (2) > STANDARD (1).
+            // Compare priorities: PREMIUM > STANDARD (based on PriorityLevel weights).
             // The weight comes directly from the PriorityLevel enum,
             // so no String comparison is needed any more.
             int currentPriority = request.getPriorityLevel().getWeight();

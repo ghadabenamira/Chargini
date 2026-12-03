@@ -2,7 +2,7 @@ package com.team.evcharging.vehicle;
 
 /** Charging priority, ordered by importance. Higher weight = served first. */
 public enum PriorityLevel {
-    EMERGENCY(3),
+  
     PREMIUM(2),
     STANDARD(1);
 
