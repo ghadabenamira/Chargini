@@ -132,13 +132,18 @@ dialog[open]{animation:rise .3s both}
 .sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#0E0C18;border:1px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center;margin:14px 0}
 .sg b{display:block;font-size:17px}.sg span{font-size:12px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
+#toasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));display:grid;gap:10px;width:min(92vw,420px);z-index:50}
+.toast{background:var(--card);border:1px solid var(--p);border-radius:18px;padding:14px 16px;box-shadow:0 12px 32px #000a;animation:rise .35s both;display:flex;gap:12px;align-items:flex-start}
+.toast b{display:block}
+.toast.ok{border-color:var(--free)}
+.toast .x{margin-left:auto;background:none;border:0;color:var(--muted);cursor:pointer;font-size:20px;line-height:1}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
  <div class="brand"><span class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></span>Plug</div>
- <div class="pill">Station time <b id="clock">--:--</b></div>
+ <div style="display:flex;gap:8px;align-items:center"><a class="pill" id="acct" href="/signin.html" style="text-decoration:none;color:var(--ink)">Sign in</a><div class="pill">Station time <b id="clock">--:--</b></div></div>
 </header>
 
 <h1>Charge without the guesswork.</h1>
@@ -168,7 +173,9 @@ dialog[open]{animation:rise .3s both}
    <div class="axis" id="axis"></div><div id="gantt"></div>
   </section>
 
-  <section class="card"><h2>My charging</h2><div id="mine"></div></section>
+  <section class="card"><h2>My charging</h2>
+   <div class="chips"><button class="chip" id="bell" type="button">🔔 Enable alerts</button><button class="chip" id="anyp" type="button" aria-pressed="false">Alert me when any port frees up</button></div>
+   <div id="mine"></div></section>
  </div>
 
  <div class="stack">
@@ -203,7 +210,7 @@ dialog[open]{animation:rise .3s both}
  </div>
 </div>
 </div>
-
+<div id="toasts" aria-live="polite"></div>
 <dialog id="sheet" aria-label="Port details"></dialog>
 <script>
 const $=id=>document.getElementById(id);
@@ -254,6 +261,7 @@ function sessionHtml(v){
  return '<div class="sess"><div class="ring" style="--v:'+ring+'"><span>'+(v.state==='WAITING'?'#'+v.position:ring+'%')+'</span></div><div style="flex:1">'+txt+'<div class="small muted">'+esc(v.plate)+(v.model?' · '+esc(v.model):'')+'</div></div>'+cancel+'</div>'}
 
 function render(){
+ checkAlerts();
  const ap=allPorts(),total=ap.filter(p=>p.status!=='OUT_OF_SERVICE').length,free=ap.filter(p=>p.status==='AVAILABLE').length;
  $('clock').textContent=S.clock;
  $('avail').textContent='· '+free+' of '+total+' available';
@@ -284,7 +292,8 @@ $('goForm').addEventListener('click',()=>{$('plate').scrollIntoView({behavior:'s
    Fill in your real stations: the key must match the station name the server returns.
    Coordinates: right-click a place in Google Maps and copy the two numbers. */
 const STATION_INFO={
- // 'Station A':{lat:36.8065,lng:10.1815,addr:'12 Avenue Habib Bourguiba'},
+ 'Lac 2':{lat:36.8440,lng:10.2740,addr:'Les Berges du Lac 2, Tunis'},
+ 'Centre-ville':{lat:36.7995,lng:10.1800,addr:'Avenue Habib Bourguiba, Tunis'}
 };
 const DEFAULT_LOC={lat:36.8065,lng:10.1815,addr:'Add this station’s address in STATION_INFO'};
 const info=name=>STATION_INFO[name]||DEFAULT_LOC;
@@ -402,6 +411,54 @@ async function ask(text){text=text.trim();if(!text)return;say('me',text);say('bo
 $('cf').addEventListener('submit',e=>{e.preventDefault();const v=$('ci').value;$('ci').value='';ask(v)});
 ['When is the next port free?','Fastest free port?','What’s my status?'].forEach(q=>{const b=document.createElement('button');b.className='chip';b.type='button';b.textContent=q;b.onclick=()=>ask(q);$('sugg').appendChild(b)});
 say('bot','Hi! Ask me which port is free, when a busy one opens up, or where you are in the queue.');
+
+/* ---------- Notifications ---------- */
+let anyPort=false,snap=null;
+try{anyPort=localStorage.getItem('anyPort')==='1'}catch(e){}
+function toast(title,body,kind){
+ const t=document.createElement('div');t.className='toast '+(kind||'');
+ const d=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span');
+ b.textContent=title;s.className='muted small';s.textContent=body;d.append(b,s);
+ const x=document.createElement('button');x.className='x';x.type='button';x.setAttribute('aria-label','Dismiss');x.textContent='×';x.onclick=()=>t.remove();
+ t.append(d,x);$('toasts').appendChild(t);setTimeout(()=>t.remove(),12000)}
+function notify(title,body,kind){
+ toast(title,body,kind);
+ try{if('Notification' in window&&Notification.permission==='granted')new Notification(title,{body:body,tag:title+body})}catch(e){}
+ try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}}
+function bellLabel(){
+ const p='Notification' in window?Notification.permission:'denied';
+ $('bell').textContent=p==='granted'?'🔔 Alerts on':p==='denied'?'🔕 In-page alerts only':'🔔 Enable alerts'}
+function checkAlerts(){
+ const cur={v:{},p:{}};
+ S.vehicles.filter(v=>mine.includes(v.vehicleId)).forEach(v=>{cur.v[v.vehicleId]={s:v.state,st:v.station,pt:v.port,plate:v.plate}});
+ allPorts().forEach(p=>{cur.p[p.station+'|'+p.id]=p.status});
+ if(snap){
+  const mineDone=new Set(),hasWaiting=Object.values(cur.v).some(v=>v.s==='WAITING');
+  for(const id in cur.v){const a=snap.v[id],b=cur.v[id];if(!a)continue;
+   if(a.s==='WAITING'&&(b.s==='CHARGING'||b.s==='DONE'))notify('A port is free for you','Port '+b.pt+' at '+b.st+' is assigned to '+b.plate+'. Head over and plug in.','ok');
+   if(a.s!=='DONE'&&b.s==='DONE'){notify('Charging complete',b.plate+' is charged. Please unplug so the next driver can use the port.','ok');mineDone.add(b.st+'|'+b.pt)}}
+  if(anyPort||hasWaiting)for(const k in cur.p){
+   if(snap.p[k]==='OCCUPIED'&&cur.p[k]==='AVAILABLE'&&!mineDone.has(k)){const q=k.split('|');notify('A port just freed up','Port '+q[1]+' at '+q[0]+' is available now.')}}}
+ snap=cur}
+$('bell').addEventListener('click',async()=>{
+ if(!('Notification' in window)){toast('Not supported','This browser can’t show system notifications. You’ll still see alerts on this page.');return}
+ if(Notification.permission==='default')await Notification.requestPermission();
+ bellLabel();
+ if(Notification.permission==='granted')notify('Alerts are on','You’ll be told when your charge is done or a port frees up.','ok');
+ else toast('Notifications blocked','Allow them in the browser’s site settings to get alerts outside this tab.')});
+$('anyp').addEventListener('click',()=>{anyPort=!anyPort;$('anyp').setAttribute('aria-pressed',anyPort);try{localStorage.setItem('anyPort',anyPort?'1':'0')}catch(e){}});
+$('anyp').setAttribute('aria-pressed',anyPort);bellLabel();
+
+/* ---------- Account ---------- */
+(async()=>{
+ try{const r=await fetch('/api/me');if(!r.ok)throw 0;const u=await r.json();
+  $('plate').value=u.plate;$('model').value=(u.brand+' '+u.model).trim();
+  if(u.batteryKwh){$('cap').value=u.batteryKwh;$('charge').value=(u.batteryKwh*0.2).toFixed(1);$('target').value=(u.batteryKwh*0.9).toFixed(1)}
+  if(u.maxKw)$('maxkw').value=u.maxKw;
+  const a=$('acct');a.textContent='Hi, '+u.firstName+' · Sign out';a.href='#';
+  a.onclick=async e=>{e.preventDefault();await fetch('/api/logout',{method:'POST'});location.reload()};
+  battery();
+ }catch(e){}})();
 
 locate();refresh();setInterval(refresh,5000);
 </script>
