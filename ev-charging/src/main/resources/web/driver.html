@@ -59,13 +59,14 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
 .ring{--v:0;width:64px;height:64px;border-radius:50%;flex:none;background:conic-gradient(var(--p) calc(var(--v)*1%),#2B2742 0);display:grid;place-items:center}
 .ring span{width:50px;height:50px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:700;font-size:14px}
 .chat{display:flex;flex-direction:column;height:380px}
+.chat .chips{flex:none;margin-bottom:10px}
 .msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px 2px 10px}
 .m{max-width:88%;padding:9px 13px;border-radius:16px;font-size:15px}
 .m.bot{background:var(--card2);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}
 .m.me{background:var(--p);align-self:flex-end;border-bottom-right-radius:4px}
-.send{display:flex;gap:8px}
-.send input{flex:1}
-.send button{width:auto;margin:0;padding:0 18px}
+.send{display:flex;gap:8px;align-items:stretch;flex:none}
+.send input{flex:1;min-width:0}
+.send .btn.main{width:auto;flex:none;margin:0;padding:0 16px}
 .ai{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--p2);background:var(--pbg);padding:3px 10px;border-radius:999px;margin-left:8px;font-weight:500}
 
 .near{padding:0;overflow:hidden;background:linear-gradient(160deg,#272047,#14121F 70%)}
@@ -395,7 +396,7 @@ function renderNear(){
  +'<div class="walk"><span aria-hidden="true">🧍</span><i></i><b>'+(c.d==null?'?':dTxt(c.d))+'</b><i></i><span aria-hidden="true">🚗</span></div>'
  +'</div>'
  +'<div class="thumb" aria-hidden="true"><iframe title="Map preview" tabindex="-1" loading="lazy" src="'+embed+'"></iframe></div></div>'
- +'<div class="acts" style="margin-top:14px;grid-template-columns:1fr"><a class="btn go" href="'+dirs+'" target="_blank" rel="noopener">➜ How to get there</a></div>'
+ +'<div class="acts" style="margin-top:14px;grid-template-columns:1fr"><a class="btn go" href="'+dirs+'" target="_blank" rel="noopener">'+MAP_ICO+'How to get there</a></div>'
  +(geoNote?'<p class="nnote">'+esc(geoNote)+' <button id="retry" type="button">Use my location</button></p>':(me?'':'<p class="nnote"><button id="retry" type="button">Use my location</button> to sort by distance.</p>'))+'</div>';
  const r=$('retry');if(r)r.onclick=locate}
 
